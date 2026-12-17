@@ -16,11 +16,11 @@ import {
 import { LocalModulePage } from './LocalModulePage'
 
 const STATUS_COLORS: Record<MachineStatus, string> = {
-  Operational: '#a4b8b8',
-  Warning: '#b7a487',
-  Critical: '#b7868a',
-  Offline: '#75838a',
-  Paused: '#8fa2b2',
+  Operational: '#24865b',
+  Warning: '#c27a12',
+  Critical: '#c43d43',
+  Offline: '#64748b',
+  Paused: '#5275a5',
 }
 
 const NAV_SECTIONS = [
@@ -587,6 +587,7 @@ function MachineStation({
   machine,
   room,
   selected,
+  showLabel,
   running,
   paused,
   onSelect,
@@ -594,6 +595,7 @@ function MachineStation({
   machine: FactoryMachine
   room: FactoryRoom
   selected: boolean
+  showLabel: boolean
   running: boolean
   paused: boolean
   onSelect: () => void
@@ -625,13 +627,15 @@ function MachineStation({
         <sphereGeometry args={[0.13, 14, 10]} />
         <meshStandardMaterial color={STATUS_COLORS[status]} emissive={STATUS_COLORS[status]} emissiveIntensity={0.9} />
       </mesh>
-      <Html position={[0, 3.72, 0]} center distanceFactor={22} zIndexRange={[12, 0]}>
-        <div className={`station-tag ${selected ? 'station-tag-selected' : ''}`}>
-          <b>{machine.id}</b>
-          <span>{machine.name}</span>
-          <i style={{ backgroundColor: STATUS_COLORS[status] }} />
-        </div>
-      </Html>
+      {showLabel && (
+        <Html position={[0, 3.72, 0]} center distanceFactor={22} zIndexRange={[12, 0]}>
+          <div className={`station-tag ${selected ? 'station-tag-selected' : ''}`}>
+            <b>{machine.id}</b>
+            <span>{machine.name}</span>
+            <i style={{ backgroundColor: STATUS_COLORS[status] }} />
+          </div>
+        </Html>
+      )}
     </group>
   )
 }
@@ -640,7 +644,7 @@ function RoomWalls({ room }: { room: FactoryRoom }) {
   const halfW = ROOM_WIDTH / 2
   const halfD = ROOM_DEPTH / 2
   const height = 3.15
-  const wallColor = '#79a1a5'
+  const wallColor = '#d6e0e5'
   const innerX = room.centerX < 0 ? room.centerX + halfW : room.centerX - halfW
   const gap = 3.5
   const segmentLength = (ROOM_DEPTH - gap) / 2
@@ -743,6 +747,7 @@ function RoomCell({
             machine={machine}
             room={room}
             selected={selectedId === machine.id}
+            showLabel={!selectedId || selectedId === machine.id}
             running={simulationRunning}
             paused={pausedIds.has(machine.id)}
             onSelect={() => onSelect(machine.id)}
@@ -797,20 +802,20 @@ function FactoryStructure() {
   return (
     <group>
       <CurvedFactoryBanner />
-      <Solid size={[58, 0.42, 42]} position={[0, -0.43, 0]} color="#272f31" metalness={0.08} roughness={0.94} />
-      <Solid size={[58, 5.7, 0.3]} position={[0, 2.6, -21]} color="#222b2e" />
-      <Solid size={[0.3, 5.7, 42]} position={[-29, 2.6, 0]} color="#222b2e" />
-      <Solid size={[0.3, 5.7, 42]} position={[29, 2.6, 0]} color="#222b2e" />
-      <Solid size={[58, 1.5, 0.3]} position={[0, 0.32, 21]} color="#30393a" />
+      <Solid size={[58, 0.42, 42]} position={[0, -0.43, 0]} color="#e3e9eb" metalness={0.08} roughness={0.94} />
+      <Solid size={[58, 5.7, 0.3]} position={[0, 2.6, -21]} color="#dce4e7" />
+      <Solid size={[0.3, 5.7, 42]} position={[-29, 2.6, 0]} color="#dce4e7" />
+      <Solid size={[0.3, 5.7, 42]} position={[29, 2.6, 0]} color="#dce4e7" />
+      <Solid size={[58, 1.5, 0.3]} position={[0, 0.32, 21]} color="#cbd6da" />
       {[-25, 25].map((x) => (
         <group key={x}>
-          {[-17.5, 0, 17.5].map((z) => <Solid key={z} size={[0.42, 7.2, 0.42]} position={[x, 3.55, z]} color="#566467" />)}
-          <Solid size={[0.55, 0.3, 38]} position={[x, 7.18, 0]} color="#3a4548" />
+          {[-17.5, 0, 17.5].map((z) => <Solid key={z} size={[0.42, 7.2, 0.42]} position={[x, 3.55, z]} color="#9aa9ad" />)}
+          <Solid size={[0.55, 0.3, 38]} position={[x, 7.18, 0]} color="#aebbc0" />
         </group>
       ))}
       {[-18, -9, 0, 9, 18].map((z) => (
         <group key={z}>
-          <Solid size={[52, 0.22, 0.22]} position={[0, 7.8, z]} color="#495659" />
+          <Solid size={[52, 0.22, 0.22]} position={[0, 7.8, z]} color="#aebbc0" />
           <Solid size={[1.2, 0.08, 0.42]} position={[-17, 7.55, z]} color="#e4ecdf" />
           <Solid size={[1.2, 0.08, 0.42]} position={[17, 7.55, z]} color="#e4ecdf" />
         </group>
@@ -908,11 +913,11 @@ function FactoryScene({
       onPointerMissed={() => onSelect('')}
       aria-label="Interactive factory floor with four separated production rooms"
     >
-      <color attach="background" args={['#11181a']} />
-      <fog attach="fog" args={['#11181a', 78, 130]} />
-      <hemisphereLight args={['#bde6e7', '#222b2d', 1.25]} />
-      <directionalLight position={[2, 22, 13]} intensity={2.15} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
-      <pointLight position={[0, 7, 0]} color="#76979d" intensity={18} distance={34} decay={2} />
+      <color attach="background" args={['#edf2f4']} />
+      <fog attach="fog" args={['#edf2f4', 78, 130]} />
+      <hemisphereLight args={['#ffffff', '#b8c5c8', 1.55]} />
+      <directionalLight position={[2, 22, 13]} intensity={2.4} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
+      <pointLight position={[0, 7, 0]} color="#b4dce0" intensity={14} distance={34} decay={2} />
       <FactoryStructure />
       {FACTORY_ROOMS.map((room) => (
         <RoomCell
@@ -967,6 +972,18 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
   const selectedMachineOutput = selectedMachine
     ? selectedMachine.output + (running && ['Operational', 'Warning'].includes(statusFor(selectedMachine, pausedIds)) ? tick * 2 : 0)
     : 0
+  const selectedMachineStatus = selectedMachine ? statusFor(selectedMachine, pausedIds) : null
+  const selectedMachineProducing = selectedMachine
+    ? ['Operational', 'Warning'].includes(selectedMachineStatus ?? '') && !pausedIds.has(selectedMachine.id)
+    : false
+  const selectedMachineUtilization = running && selectedMachineProducing ? 82 + (tick % 7) : 0
+  const performancePoints = selectedMachine
+    ? Array.from({ length: 12 }, (_, index) => {
+      const sampleTick = Math.max(0, tick - (11 - index))
+      const utilization = selectedMachineProducing ? 82 + (sampleTick % 7) : 0
+      return `${18 + index * 22},${64 - utilization * 0.48}`
+    }).join(' ')
+    : ''
   const runningCount = FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds) === 'Operational' || statusFor(machine, pausedIds) === 'Warning').length
   const warningCount = FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds) === 'Warning').length
   const criticalCount = FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds) === 'Critical').length
@@ -1198,8 +1215,24 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
                   <Sensor name="Pressure" value={sensorValue(selectedMachine.pressure, tick, 5, 0.18, 1)} unit="bar" />
                   <Sensor name="Operating speed" value={selectedMachine.speed.toLocaleString()} unit="RPM" />
                   <Sensor name="Production count" value={selectedMachineOutput.toLocaleString()} unit="units" />
-                  <Sensor name="Utilization" value={selectedMachine.status === 'Offline' ? '0' : String(82 + (tick % 7))} unit="%" />
+                  <Sensor name="Utilization" value={String(selectedMachineUtilization)} unit="%" />
                 </div>
+                <section className="station-performance" aria-label="Selected station performance">
+                  <div className="performance-heading">
+                    <h3>Selected Station Performance</h3>
+                    <span>SIMULATED</span>
+                  </div>
+                  <p>Production utilization · recent simulation ticks</p>
+                  <svg className="performance-chart" viewBox="0 0 280 82" role="img" aria-label="Simulated machine utilization over the last 12 ticks">
+                    <line className="performance-gridline" x1="18" y1="16" x2="260" y2="16" />
+                    <line className="performance-gridline" x1="18" y1="40" x2="260" y2="40" />
+                    <line className="performance-gridline" x1="18" y1="64" x2="260" y2="64" />
+                    <text className="performance-range" x="0" y="19">100%</text>
+                    <text className="performance-range" x="7" y="67">0%</text>
+                    <polyline className="performance-line" points={performancePoints} />
+                  </svg>
+                  <div className="performance-axis"><span>12 ticks ago</span><span>Now</span></div>
+                </section>
                 <button
                   className="station-control"
                   disabled={selectedMachine.status !== 'Operational'}

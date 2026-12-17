@@ -53,8 +53,8 @@ export const FACTORY_ROOMS: FactoryRoom[] = [
     process: 'Forming and machining',
     centerX: -13,
     centerZ: -9,
-    accent: '#aa9a81',
-    floor: '#303938',
+    accent: '#b88947',
+    floor: '#e7e2d8',
   },
   {
     id: 'assembly',
@@ -63,8 +63,8 @@ export const FACTORY_ROOMS: FactoryRoom[] = [
     process: 'Joining and assembly',
     centerX: 13,
     centerZ: -9,
-    accent: '#aa8e86',
-    floor: '#343735',
+    accent: '#bf7864',
+    floor: '#e8dfdc',
   },
   {
     id: 'inspection',
@@ -73,8 +73,8 @@ export const FACTORY_ROOMS: FactoryRoom[] = [
     process: 'Inspection and finishing',
     centerX: -13,
     centerZ: 9,
-    accent: '#8da8ad',
-    floor: '#303a3d',
+    accent: '#4f95a0',
+    floor: '#dce8e9',
   },
   {
     id: 'dispatch',
@@ -83,8 +83,8 @@ export const FACTORY_ROOMS: FactoryRoom[] = [
     process: 'Packing and shipping',
     centerX: 13,
     centerZ: 9,
-    accent: '#9da5ae',
-    floor: '#323b36',
+    accent: '#7185a6',
+    floor: '#dfe5ec',
   },
 ]
 
