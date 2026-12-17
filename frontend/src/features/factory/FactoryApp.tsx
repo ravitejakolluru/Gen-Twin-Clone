@@ -694,7 +694,7 @@ function MachineStation({
         <sphereGeometry args={[0.13, 14, 10]} />
         <meshStandardMaterial color={STATUS_COLORS[status]} emissive={STATUS_COLORS[status]} emissiveIntensity={0.9} />
       </mesh>
-      {showLabel && (
+      {showLabel && !selected && (
         <Html position={[0, 3.72, 0]} center distanceFactor={22} zIndexRange={[12, 0]}>
           <div className={`station-tag ${selected ? 'station-tag-selected' : ''}`}>
             <b>{machine.id}</b>
@@ -704,7 +704,7 @@ function MachineStation({
         </Html>
       )}
       {showLabel && failed && machine.failurePart && (
-        <Html position={failureLabelPosition} center distanceFactor={22} zIndexRange={[14, 0]}>
+        <Html position={failureLabelPosition} center distanceFactor={selected ? 8 : 22} zIndexRange={[14, 0]}>
           <div className="failure-callout">
             <span>FAILED COMPONENT</span>
             <strong>{machine.failurePart}</strong>
