@@ -2,11 +2,11 @@ import { useMemo, useState, type FormEvent, type CSSProperties } from 'react'
 import { FACTORY_MACHINES, FACTORY_ROOMS, type MachineStatus } from './factoryData'
 
 const STATUS_COLORS: Record<MachineStatus, string> = {
-  Operational: '#35d39a',
-  Warning: '#f1b84d',
-  Critical: '#ff5964',
-  Offline: '#7d8b91',
-  Paused: '#66bad0',
+  Operational: '#a4b8b8',
+  Warning: '#b7a487',
+  Critical: '#b7868a',
+  Offline: '#75838a',
+  Paused: '#8fa2b2',
 }
 
 const MODULES: Record<string, { title: string; description: string; code: string }> = {

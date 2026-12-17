@@ -16,11 +16,11 @@ import {
 import { LocalModulePage } from './LocalModulePage'
 
 const STATUS_COLORS: Record<MachineStatus, string> = {
-  Operational: '#35d39a',
-  Warning: '#f1b84d',
-  Critical: '#ff5964',
-  Offline: '#7d8b91',
-  Paused: '#66bad0',
+  Operational: '#a4b8b8',
+  Warning: '#b7a487',
+  Critical: '#b7868a',
+  Offline: '#75838a',
+  Paused: '#8fa2b2',
 }
 
 const NAV_SECTIONS = [
@@ -191,19 +191,19 @@ function FactoryWorker({
       <group ref={torso} position={[0, 1.08, 0]}>
         <mesh position={[0, 0, 0]} castShadow>
           <boxGeometry args={[0.46, 0.62, 0.3]} />
-          <meshStandardMaterial color="#e88736" roughness={0.78} />
+          <meshStandardMaterial color="#9c8060" roughness={0.78} />
         </mesh>
         <mesh position={[0, 0.02, 0.156]}>
           <boxGeometry args={[0.39, 0.075, 0.018]} />
-          <meshStandardMaterial color="#e6e2a8" emissive="#d4c96e" emissiveIntensity={0.22} />
+          <meshStandardMaterial color="#c1bba4" emissive="#968b69" emissiveIntensity={0.12} />
         </mesh>
         <mesh position={[0, -0.17, 0.156]}>
           <boxGeometry args={[0.39, 0.075, 0.018]} />
-          <meshStandardMaterial color="#e6e2a8" emissive="#d4c96e" emissiveIntensity={0.22} />
+          <meshStandardMaterial color="#c1bba4" emissive="#968b69" emissiveIntensity={0.12} />
         </mesh>
         <mesh position={[0, 0.44, 0]} castShadow>
           <sphereGeometry args={[0.19, 16, 12]} />
-          <meshStandardMaterial color="#c98f68" roughness={0.9} />
+          <meshStandardMaterial color="#9e8170" roughness={0.9} />
         </mesh>
         <mesh position={[0, 0.59, 0]} castShadow>
           <cylinderGeometry args={[0.22, 0.2, 0.12, 16]} />
@@ -217,7 +217,7 @@ function FactoryWorker({
           <group key={side} ref={side < 0 ? leftArm : rightArm} position={[side * 0.29, 0.22, 0]}>
             <mesh position={[0, -0.17, 0]} castShadow>
               <boxGeometry args={[0.14, 0.38, 0.16]} />
-              <meshStandardMaterial color="#e88736" roughness={0.78} />
+              <meshStandardMaterial color="#9c8060" roughness={0.78} />
             </mesh>
             <mesh position={[0, -0.39, 0.015]} castShadow>
               <boxGeometry args={[0.12, 0.26, 0.13]} />
@@ -331,7 +331,7 @@ function RollerConveyor({ running }: { running: boolean }) {
         />
       ))}
       {[-0.67, 0.67].map((z) => (
-        <Solid key={z} size={[3.4, 0.24, 0.12]} position={[0, 0.94, z]} color="#e5aa49" />
+        <Solid key={z} size={[3.4, 0.24, 0.12]} position={[0, 0.94, z]} color="#a08a69" />
       ))}
       <ConveyorPackage running={running} />
       <ConveyorPackage running={running} offset={1.32} />
@@ -396,7 +396,7 @@ function MachineMechanism({
         <Solid size={[0.16, 0.62, 0.16]} position={[0, -0.39, 0.18]} color={accent} />
         <mesh position={[0, -0.72, 0.18]}>
           <cylinderGeometry args={[0.025, 0.025, 0.34, 8]} />
-          <meshBasicMaterial color="#6ee5f0" />
+          <meshBasicMaterial color="#91aeb2" />
         </mesh>
       </group>
     )
@@ -410,7 +410,7 @@ function MachineMechanism({
     )
   }
   if (kind === 'welder') {
-    return <pointLight ref={weldLight} position={[0.68, 1.6, 0.88]} color="#73dff2" intensity={0} distance={3} />
+    return <pointLight ref={weldLight} position={[0.68, 1.6, 0.88]} color="#91aeb2" intensity={0} distance={3} />
   }
   if (kind === 'assembly') {
     return (
@@ -438,7 +438,7 @@ function MachineMechanism({
         <Cylinder position={[0, -0.62, 0.44]} radius={0.07} length={0.62} color="#e1e9e4" rotation={[0, 0, 0]} />
         <mesh position={[0, -0.96, 0.44]}>
           <sphereGeometry args={[0.1, 12, 10]} />
-          <meshStandardMaterial color="#6ee5f0" emissive="#6ee5f0" emissiveIntensity={1.5} />
+          <meshStandardMaterial color="#91aeb2" emissive="#91aeb2" emissiveIntensity={0.8} />
         </mesh>
       </group>
     )
@@ -463,7 +463,7 @@ function MachineModel({ kind, accent, running }: { kind: MachineKind; accent: st
           <Solid size={[2.8, 0.35, 2.1]} position={[0, 0.35, 0]} color={dark} />
           {[-1.05, 1.05].map((x) => <Solid key={x} size={[0.24, 2.35, 0.24]} position={[x, 1.55, -0.2]} color={steel} />)}
           <Solid size={[2.55, 0.38, 1.8]} position={[0, 2.72, -0.2]} color={accent} />
-          <Solid size={[1.8, 0.22, 0.8]} position={[0, 0.75, 0.32]} color="#d6b761" />
+          <Solid size={[1.8, 0.22, 0.8]} position={[0, 0.75, 0.32]} color="#a08a69" />
           <Solid size={[0.12, 1.55, 0.12]} position={[-1.42, 0.95, 0.68]} color={accent} />
           <Solid size={[0.12, 1.55, 0.12]} position={[1.42, 0.95, 0.68]} color={accent} />
           <MachineMechanism kind={kind} accent={accent} running={running} />
@@ -473,7 +473,7 @@ function MachineModel({ kind, accent, running }: { kind: MachineKind; accent: st
       return (
         <group>
           <Solid size={[3.15, 2.2, 2.45]} position={[0, 1.35, 0]} color={dark} />
-          <Solid size={[1.55, 1.15, 0.11]} position={[-0.15, 1.42, 1.26]} color="#1a6371" opacity={0.8} metalness={0.2} />
+          <Solid size={[1.55, 1.15, 0.11]} position={[-0.15, 1.42, 1.26]} color="#426168" opacity={0.8} metalness={0.2} />
           <Solid size={[0.24, 1.3, 0.15]} position={[0.98, 1.4, 1.3]} color={steel} />
           <Solid size={[0.3, 0.72, 0.15]} position={[-1.34, 1.07, 1.3]} color={accent} />
           <Cylinder position={[0.55, 2.64, -0.35]} radius={0.15} length={0.72} color={steel} rotation={[0, 0, 0]} />
@@ -488,7 +488,7 @@ function MachineModel({ kind, accent, running }: { kind: MachineKind; accent: st
           <Solid size={[0.62, 2.1, 0.62]} position={[0, 1.48, -0.35]} color={steel} />
           <Solid size={[1.55, 0.5, 1.1]} position={[0, 2.43, -0.2]} color={accent} />
           <Solid size={[1.55, 0.18, 1.15]} position={[0, 0.95, 0.28]} color={steel} />
-          <Solid size={[0.72, 0.26, 0.72]} position={[0, 0.57, 0.28]} color="#b89a5c" />
+          <Solid size={[0.72, 0.26, 0.72]} position={[0, 0.57, 0.28]} color="#9e8965" />
           <MachineMechanism kind={kind} accent={accent} running={running} />
         </group>
       )
@@ -538,7 +538,7 @@ function MachineModel({ kind, accent, running }: { kind: MachineKind; accent: st
           <Solid size={[0.18, 2.2, 0.18]} position={[1.55, 1.9, 0]} color={steel} />
           <Solid size={[3.25, 0.22, 0.22]} position={[0, 3.0, 0]} color={accent} />
           <Solid size={[0.58, 0.48, 0.54]} position={[0, 2.56, 0.34]} color="#243b40" />
-          <Cylinder position={[0, 2.3, 0.44]} radius={0.2} length={0.16} color="#6ee5f0" rotation={[Math.PI / 2, 0, 0]} />
+          <Cylinder position={[0, 2.3, 0.44]} radius={0.2} length={0.16} color="#91aeb2" rotation={[Math.PI / 2, 0, 0]} />
         </group>
       )
     case 'finisher':
@@ -613,7 +613,7 @@ function MachineStation({
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={0.025}>
         <ringGeometry args={[selected ? 2.3 : 1.98, selected ? 2.52 : 2.12, 48]} />
-        <meshBasicMaterial color={selected ? '#f3ffff' : room.accent} transparent opacity={selected ? 1 : 0.72} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={selected ? '#c0cbcc' : room.accent} transparent opacity={selected ? 0.9 : 0.72} side={THREE.DoubleSide} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={0.018}>
         <circleGeometry args={[1.94, 40]} />
@@ -623,7 +623,7 @@ function MachineStation({
       <MachineModel kind={machine.kind} accent={room.accent} running={stationRunning} />
       <mesh position={[1.72, 3.05, 0.82]}>
         <sphereGeometry args={[0.13, 14, 10]} />
-        <meshStandardMaterial color={STATUS_COLORS[status]} emissive={STATUS_COLORS[status]} emissiveIntensity={2.2} />
+        <meshStandardMaterial color={STATUS_COLORS[status]} emissive={STATUS_COLORS[status]} emissiveIntensity={0.9} />
       </mesh>
       <Html position={[0, 3.72, 0]} center distanceFactor={22} zIndexRange={[12, 0]}>
         <div className={`station-tag ${selected ? 'station-tag-selected' : ''}`}>
@@ -783,8 +783,8 @@ function FactoryStructure() {
       ))}
       <Solid size={[6, 0.035, 0.16]} position={[0, 0.01, 0]} color="#8a9997" />
       <Solid size={[0.16, 0.035, 4.2]} position={[0, 0.01, 0]} color="#8a9997" />
-      <Solid size={[0.14, 0.04, 29]} position={[0, 0.015, -18.4]} color="#d3a548" />
-      <Solid size={[0.14, 0.04, 29]} position={[0, 0.015, 18.4]} color="#d3a548" />
+      <Solid size={[0.14, 0.04, 29]} position={[0, 0.015, -18.4]} color="#a08a69" />
+      <Solid size={[0.14, 0.04, 29]} position={[0, 0.015, 18.4]} color="#a08a69" />
     </group>
   )
 }
@@ -878,7 +878,7 @@ function FactoryScene({
       <fog attach="fog" args={['#11181a', 78, 130]} />
       <hemisphereLight args={['#bde6e7', '#222b2d', 1.25]} />
       <directionalLight position={[2, 22, 13]} intensity={2.15} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
-      <pointLight position={[0, 7, 0]} color="#35b8cc" intensity={30} distance={34} decay={2} />
+      <pointLight position={[0, 7, 0]} color="#76979d" intensity={18} distance={34} decay={2} />
       <FactoryStructure />
       {FACTORY_ROOMS.map((room) => (
         <RoomCell
@@ -913,7 +913,7 @@ function statusFor(machine: FactoryMachine, pausedIds: Set<string>): MachineStat
 export function FactoryApp() {
   const [selectedId, setSelectedId] = useState(() => {
     const machineId = new URLSearchParams(window.location.search).get('machine')
-    return machineId && FACTORY_MACHINES.some((machine) => machine.id === machineId) ? machineId : 'M-101'
+    return machineId && FACTORY_MACHINES.some((machine) => machine.id === machineId) ? machineId : ''
   })
   const [pausedIds, setPausedIds] = useState<Set<string>>(() => new Set())
   const [running, setRunning] = useState(true)
