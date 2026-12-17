@@ -2959,3 +2959,87 @@ body,
     right: 14px;
   }
 }
+
+.scene-context-bar {
+  min-height: 31px;
+  flex: 0 0 31px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  border-bottom: 1px solid #dfe7ed;
+  color: #647580;
+  background: #f7fafb;
+  font: 9px 'DM Mono', monospace;
+  letter-spacing: .3px;
+}
+
+.scene-context-bar > span {
+  color: #677b86;
+}
+
+.scene-context-bar > b {
+  color: #0c8584;
+  font-size: 13px;
+}
+
+.scene-context-bar > strong {
+  color: #16384a;
+  font-weight: 700;
+}
+
+.scene-context-bar > button {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 1px solid #c8d6df;
+  border-radius: 4px;
+  color: #315466;
+  background: #fff;
+  cursor: pointer;
+  font: 8px 'DM Sans', sans-serif;
+}
+
+.scene-context-bar > button:hover {
+  border-color: #178c89;
+  color: #087c79;
+  background: #effaf8;
+}
+
+:root[data-theme="dark"] .scene-context-bar {
+  border-color: #2e4052;
+  color: #9cabb9;
+  background: #172333;
+}
+
+:root[data-theme="dark"] .scene-context-bar > span {
+  color: #a9bac8;
+}
+
+:root[data-theme="dark"] .scene-context-bar > b {
+  color: #78d6d1;
+}
+
+:root[data-theme="dark"] .scene-context-bar > strong {
+  color: #e0ebf2;
+}
+
+:root[data-theme="dark"] .scene-context-bar > button {
+  border-color: #3a4b5e;
+  color: #d2dbe5;
+  background: #1a2838;
+}
+
+:root[data-theme="dark"] .scene-context-bar > button:hover {
+  border-color: #428c8b;
+  color: #a7eee5;
+  background: #20383d;
+}
+
+@media (max-width: 560px) {
+  .scene-context-bar {
+    min-height: 29px;
+    flex-basis: 29px;
+    padding: 0 7px;
+    font-size: 8px;
+  }
+}

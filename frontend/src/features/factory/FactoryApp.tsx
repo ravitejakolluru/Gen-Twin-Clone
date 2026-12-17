@@ -107,7 +107,7 @@ function Cylinder({
   )
 }
 
-function RobotArm({ accent, running }: { accent: string; running: boolean }) {
+function RobotArm({ accent, running, failed = false }: { accent: string; running: boolean; failed?: boolean }) {
   const shoulder = useMemo(() => new THREE.Group(), [])
   const elbow = useMemo(() => new THREE.Group(), [])
   useFrame(({ clock }) => {
@@ -137,7 +137,13 @@ function RobotArm({ accent, running }: { accent: string; running: boolean }) {
           </mesh>
           <mesh position={[0.67, 0.78, 0]} rotation-z={0.45} castShadow>
             <boxGeometry args={[0.18, 0.62, 0.18]} />
-            <meshStandardMaterial color="#bac6c2" metalness={0.76} roughness={0.3} />
+            <meshStandardMaterial
+              color={failed ? '#ef3434' : '#bac6c2'}
+              emissive={failed ? '#d10e1a' : '#000000'}
+              emissiveIntensity={failed ? 1.15 : 0}
+              metalness={0.76}
+              roughness={0.3}
+            />
           </mesh>
         </primitive>
       </primitive>
@@ -439,9 +445,21 @@ function MachineMechanism({
       <group ref={movingPart} position={[0.34, 1.25, 0.05]}>
         <mesh castShadow>
           <cylinderGeometry args={[0.38, 0.42, 0.12, 20]} />
-          <meshStandardMaterial color="#91a09c" metalness={0.72} roughness={0.38} />
+          <meshStandardMaterial
+            color={failed ? '#ef3434' : '#91a09c'}
+            emissive={failed ? '#d10e1a' : '#000000'}
+            emissiveIntensity={failed ? 1.1 : 0}
+            metalness={0.72}
+            roughness={0.38}
+          />
         </mesh>
-        <Solid size={[0.44, 0.12, 0.34]} position={[0, 0.12, 0]} color={accent} />
+        <Solid
+          size={[0.44, 0.12, 0.34]}
+          position={[0, 0.12, 0]}
+          color={failed ? '#ef3434' : accent}
+          emissive={failed ? '#d10e1a' : undefined}
+          emissiveIntensity={failed ? 1.1 : 0}
+        />
       </group>
     )
   }
@@ -533,7 +551,7 @@ function MachineModel({ kind, accent, running, failed }: { kind: MachineKind; ac
             <RobotArm accent={accent} running={running} />
           </group>
           <Solid size={[0.78, 0.52, 0.64]} position={[1.55, 0.72, 0.92]} color={steel} />
-          <MachineMechanism kind={kind} accent={accent} running={running} />
+          <MachineMechanism kind={kind} accent={accent} running={running} failed={failed} />
         </group>
       )
     case 'assembly':
@@ -546,7 +564,7 @@ function MachineModel({ kind, accent, running, failed }: { kind: MachineKind; ac
           <Solid size={[1.45, 1.8, 0.2]} position={[-0.92, 1.62, -0.95]} color={dark} />
           {[-1.55, -1.05, -0.55, -0.05, 0.45].map((x) => <Cylinder key={x} position={[x, 2.62, -0.9]} radius={0.06} length={0.9} color={steel} rotation={[0, 0, 0]} />)}
           <Solid size={[0.46, 0.64, 0.4]} position={[-1.35, 0.42, 0.92]} color={accent} />
-          <MachineMechanism kind={kind} accent={accent} running={running} />
+          <MachineMechanism kind={kind} accent={accent} running={running} failed={failed} />
         </group>
       )
     case 'robot':
@@ -555,7 +573,7 @@ function MachineModel({ kind, accent, running, failed }: { kind: MachineKind; ac
         <group>
           <Solid size={[2.35, 0.26, 1.9]} position={[0, 0.28, 0]} color={dark} />
           <group position={[0, 0.04, -0.1]} scale={kind === 'palletizer' ? 1.15 : 0.9}>
-            <RobotArm accent={accent} running={running} />
+            <RobotArm accent={accent} running={running} failed={failed && kind === 'palletizer'} />
           </group>
           <Solid size={[1.5, 0.52, 1.1]} position={[1.58, 0.42, 0.4]} color="#b78a56" />
         </group>
@@ -634,14 +652,25 @@ function MachineStation({
 }) {
   const status = statusFor(machine, pausedIds, recoveredIds)
   const stationRunning = running && status !== 'Offline' && status !== 'Critical' && status !== 'Paused'
-  const failed = Boolean(machine.failurePart) && ['Critical', 'Offline'].includes(status)
+  const failed = Boolean(machine.failurePart) && ['Warning', 'Critical', 'Offline'].includes(status)
+  const failurePosition: [number, number, number] = machine.kind === 'conveyor'
+    ? [1.62, 0.55, -0.46]
+    : machine.kind === 'assembly'
+      ? [0.34, 1.25, 0.05]
+      : machine.kind === 'palletizer'
+        ? [1.15, 3.0, 0]
+        : [-0.82, 1.38, 1.31]
   const failureLabelPosition: [number, number, number] = machine.kind === 'conveyor'
     ? [1.55, 1.65, -0.5]
-    : [-0.82, 2.45, 1.7]
+    : machine.kind === 'assembly'
+      ? [0.34, 2.2, 0.4]
+      : machine.kind === 'palletizer'
+        ? [1.2, 4.0, 0]
+        : [-0.82, 2.45, 1.7]
   return (
     <group
       position={[machine.x, 0, machine.z]}
-      scale={1.18}
+      scale={selected ? 1.32 : 1.18}
       onClick={(event: ThreeEvent<MouseEvent>) => { event.stopPropagation(); onSelect() }}
       onPointerOver={() => { document.body.style.cursor = 'pointer' }}
       onPointerOut={() => { document.body.style.cursor = '' }}
@@ -660,6 +689,7 @@ function MachineStation({
       </mesh>
       <Solid size={[3.8, 0.22, 2.9]} position={[0, 0.18, 0]} color="#20292d" />
       <MachineModel kind={machine.kind} accent={room.accent} running={stationRunning} failed={failed} />
+      {failed && <pointLight position={failurePosition} color="#ff3030" intensity={3.5} distance={3} decay={2} />}
       <mesh position={[1.72, 3.05, 0.82]}>
         <sphereGeometry args={[0.13, 14, 10]} />
         <meshStandardMaterial color={STATUS_COLORS[status]} emissive={STATUS_COLORS[status]} emissiveIntensity={0.9} />
@@ -685,7 +715,7 @@ function MachineStation({
   )
 }
 
-function RoomWalls({ room, darkTheme }: { room: FactoryRoom; darkTheme: boolean }) {
+function RoomWalls({ room, darkTheme, opacity = 1 }: { room: FactoryRoom; darkTheme: boolean; opacity?: number }) {
   const halfW = ROOM_WIDTH / 2
   const halfD = ROOM_DEPTH / 2
   const height = 3.15
@@ -695,16 +725,16 @@ function RoomWalls({ room, darkTheme }: { room: FactoryRoom; darkTheme: boolean 
   const segmentLength = (ROOM_DEPTH - gap) / 2
   return (
     <group>
-      <Solid size={[ROOM_WIDTH, height, 0.14]} position={[room.centerX, height / 2, room.centerZ - halfD]} color={wallColor} opacity={0.2} metalness={0.25} />
-      <Solid size={[ROOM_WIDTH, height, 0.14]} position={[room.centerX, height / 2, room.centerZ + halfD]} color={wallColor} opacity={0.2} metalness={0.25} />
-      <Solid size={[0.14, height, ROOM_DEPTH]} position={[room.centerX + (room.centerX < 0 ? -halfW : halfW), height / 2, room.centerZ]} color={wallColor} opacity={0.2} metalness={0.25} />
+      <Solid size={[ROOM_WIDTH, height, 0.14]} position={[room.centerX, height / 2, room.centerZ - halfD]} color={wallColor} opacity={0.2 * opacity} metalness={0.25} />
+      <Solid size={[ROOM_WIDTH, height, 0.14]} position={[room.centerX, height / 2, room.centerZ + halfD]} color={wallColor} opacity={0.2 * opacity} metalness={0.25} />
+      <Solid size={[0.14, height, ROOM_DEPTH]} position={[room.centerX + (room.centerX < 0 ? -halfW : halfW), height / 2, room.centerZ]} color={wallColor} opacity={0.2 * opacity} metalness={0.25} />
       {[-1, 1].map((side) => (
         <Solid
           key={side}
           size={[0.14, height, segmentLength]}
           position={[innerX, height / 2, room.centerZ + side * (gap / 2 + segmentLength / 2)]}
           color={wallColor}
-          opacity={0.2}
+          opacity={0.2 * opacity}
           metalness={0.25}
         />
       ))}
@@ -714,28 +744,29 @@ function RoomWalls({ room, darkTheme }: { room: FactoryRoom; darkTheme: boolean 
           size={[0.26, height, 0.16]}
           position={[innerX, height / 2, room.centerZ + side * gap / 2]}
           color={room.accent}
+          opacity={opacity}
           metalness={0.56}
         />
       ))}
-      <Solid size={[0.24, 0.2, gap]} position={[innerX, height - 0.12, room.centerZ]} color={room.accent} />
-      <Solid size={[ROOM_WIDTH, 0.16, 0.18]} position={[room.centerX, height + 0.04, room.centerZ - halfD]} color="#849395" />
-      <Solid size={[ROOM_WIDTH, 0.16, 0.18]} position={[room.centerX, height + 0.04, room.centerZ + halfD]} color="#849395" />
-      <Solid size={[0.18, 0.16, ROOM_DEPTH]} position={[innerX, height + 0.04, room.centerZ]} color={room.accent} />
+      <Solid size={[0.24, 0.2, gap]} position={[innerX, height - 0.12, room.centerZ]} color={room.accent} opacity={opacity} />
+      <Solid size={[ROOM_WIDTH, 0.16, 0.18]} position={[room.centerX, height + 0.04, room.centerZ - halfD]} color="#849395" opacity={opacity} />
+      <Solid size={[ROOM_WIDTH, 0.16, 0.18]} position={[room.centerX, height + 0.04, room.centerZ + halfD]} color="#849395" opacity={opacity} />
+      <Solid size={[0.18, 0.16, ROOM_DEPTH]} position={[innerX, height + 0.04, room.centerZ]} color={room.accent} opacity={opacity} />
     </group>
   )
 }
 
-function StorageRack({ position, accent }: { position: [number, number, number]; accent: string }) {
+function StorageRack({ position, accent, opacity = 1 }: { position: [number, number, number]; accent: string; opacity?: number }) {
   return (
     <group position={position}>
       {[-0.68, 0.68].map((x) => (
-        <Solid key={x} size={[0.12, 1.7, 0.12]} position={[x, 0.85, 0]} color={accent} />
+        <Solid key={x} size={[0.12, 1.7, 0.12]} position={[x, 0.85, 0]} color={accent} opacity={opacity} />
       ))}
       {[0.25, 0.82, 1.39].map((y) => (
-        <Solid key={y} size={[1.55, 0.1, 0.75]} position={[0, y, 0]} color="#667477" />
+        <Solid key={y} size={[1.55, 0.1, 0.75]} position={[0, y, 0]} color="#667477" opacity={opacity} />
       ))}
       {[0.52, 1.09].map((y, index) => (
-        <Solid key={y} size={[0.76, 0.42, 0.62]} position={[index ? 0.35 : -0.35, y, 0]} color={index ? '#8c7354' : '#697c7a'} />
+        <Solid key={y} size={[0.76, 0.42, 0.62]} position={[index ? 0.35 : -0.35, y, 0]} color={index ? '#8c7354' : '#697c7a'} opacity={opacity} />
       ))}
     </group>
   )
@@ -763,19 +794,36 @@ function RoomCell({
   const stationZ = room.centerZ + 0.7
   const sorted = machines.slice().sort((a, b) => a.x - b.x)
   const showRoomSign = !selectedId || machines.some((machine) => machine.id === selectedId)
+  const focusMode = Boolean(selectedId)
+  const selectedRoom = Boolean(selectedId && machines.some((machine) => machine.id === selectedId))
+  const roomFade = focusMode ? selectedRoom ? 0.48 : 0.22 : 1
+  const floorOpacity = focusMode ? selectedRoom ? 0.36 : 0.08 : 1
+  const boundaryOpacity = focusMode ? selectedRoom ? 0.25 : 0.05 : 1
   return (
     <group>
-      <Solid size={[ROOM_WIDTH, 0.18, ROOM_DEPTH]} position={[room.centerX, -0.13, room.centerZ]} color={darkTheme ? '#303938' : room.floor} metalness={0.08} roughness={0.94} />
-      <Solid size={[ROOM_WIDTH, 0.045, 0.12]} position={[room.centerX, -0.018, room.centerZ - ROOM_DEPTH / 2 + 0.42]} color={room.accent} metalness={0.12} />
-      <Solid size={[ROOM_WIDTH, 0.045, 0.12]} position={[room.centerX, -0.018, room.centerZ + ROOM_DEPTH / 2 - 0.42]} color={room.accent} metalness={0.12} />
-      <Solid size={[0.12, 0.045, ROOM_DEPTH - 0.84]} position={[room.centerX - ROOM_WIDTH / 2 + 0.42, -0.018, room.centerZ]} color={room.accent} metalness={0.12} />
-      <Solid size={[0.12, 0.045, ROOM_DEPTH - 0.84]} position={[room.centerX + ROOM_WIDTH / 2 - 0.42, -0.018, room.centerZ]} color={room.accent} metalness={0.12} />
-      <RoomWalls room={room} darkTheme={darkTheme} />
+      <Solid size={[ROOM_WIDTH, 0.18, ROOM_DEPTH]} position={[room.centerX, -0.13, room.centerZ]} color={darkTheme ? '#303938' : room.floor} opacity={floorOpacity} metalness={0.08} roughness={0.94} />
+      <Solid size={[ROOM_WIDTH, 0.045, 0.12]} position={[room.centerX, -0.018, room.centerZ - ROOM_DEPTH / 2 + 0.42]} color={room.accent} opacity={boundaryOpacity} metalness={0.12} />
+      <Solid size={[ROOM_WIDTH, 0.045, 0.12]} position={[room.centerX, -0.018, room.centerZ + ROOM_DEPTH / 2 - 0.42]} color={room.accent} opacity={boundaryOpacity} metalness={0.12} />
+      <Solid size={[0.12, 0.045, ROOM_DEPTH - 0.84]} position={[room.centerX - ROOM_WIDTH / 2 + 0.42, -0.018, room.centerZ]} color={room.accent} opacity={boundaryOpacity} metalness={0.12} />
+      <Solid size={[0.12, 0.045, ROOM_DEPTH - 0.84]} position={[room.centerX + ROOM_WIDTH / 2 - 0.42, -0.018, room.centerZ]} color={room.accent} opacity={boundaryOpacity} metalness={0.12} />
+      <RoomWalls room={room} darkTheme={darkTheme} opacity={roomFade} />
       <mesh position={[room.centerX, 7.5, room.centerZ - 1]}>
         <boxGeometry args={[5.2, 0.14, 0.7]} />
-        <meshStandardMaterial color="#e8ece5" emissive="#d4e5d8" emissiveIntensity={0.8} />
+        <meshStandardMaterial
+          color="#e8ece5"
+          emissive="#d4e5d8"
+          emissiveIntensity={focusMode ? selectedRoom ? 0.25 : 0.08 : 0.8}
+          transparent={focusMode}
+          opacity={roomFade}
+        />
       </mesh>
-      <pointLight position={[room.centerX, 6.7, room.centerZ]} color={room.accent} intensity={34} distance={20} decay={2} />
+      <pointLight
+        position={[room.centerX, 6.7, room.centerZ]}
+        color={room.accent}
+        intensity={focusMode ? selectedRoom ? 11 : 3 : 34}
+        distance={focusMode ? 12 : 20}
+        decay={2}
+      />
       {showRoomSign && (
         <Html position={[room.centerX, 4.3, room.centerZ - 5.55]} center distanceFactor={27} zIndexRange={[8, 0]}>
           <div className="room-sign" style={{ '--room-accent': room.accent } as CSSProperties}>
@@ -785,8 +833,8 @@ function RoomCell({
           </div>
         </Html>
       )}
-      <StorageRack position={[room.centerX - 7.9, 0.02, room.centerZ - 5.05]} accent={room.accent} />
-      <StorageRack position={[room.centerX + 7.9, 0.02, room.centerZ - 5.05]} accent={room.accent} />
+      <StorageRack position={[room.centerX - 7.9, 0.02, room.centerZ - 5.05]} accent={room.accent} opacity={roomFade} />
+      <StorageRack position={[room.centerX + 7.9, 0.02, room.centerZ - 5.05]} accent={room.accent} opacity={roomFade} />
       {sorted.slice(0, -1).map((machine, index) => (
         <group key={`link-${machine.id}`} position={[(machine.x + sorted[index + 1].x) / 2, 0, stationZ]}>
           <LineTransfer running={simulationRunning} accent={room.accent} />
@@ -794,7 +842,7 @@ function RoomCell({
       ))}
       {machines.map((machine) => (
         <group key={machine.id}>
-          <Solid size={[4.8, 0.025, 4.35]} position={[machine.x, -0.015, stationZ]} color="#d3a548" opacity={0.14} metalness={0.05} />
+          <Solid size={[4.8, 0.025, 4.35]} position={[machine.x, -0.015, stationZ]} color="#d3a548" opacity={0.14 * (focusMode ? selectedRoom ? 0.4 : 0.15 : 1)} metalness={0.05} />
           <MachineStation
             machine={machine}
             room={room}
@@ -862,39 +910,42 @@ function CurvedFactoryBanner() {
   )
 }
 
-function FactoryStructure({ darkTheme }: { darkTheme: boolean }) {
+function FactoryStructure({ darkTheme, focusMode }: { darkTheme: boolean; focusMode: boolean }) {
   const floorColor = darkTheme ? '#272f31' : '#e3e9eb'
   const wallColor = darkTheme ? '#222b2e' : '#dce4e7'
   const frontWallColor = darkTheme ? '#30393a' : '#cbd6da'
   const supportColor = darkTheme ? '#566467' : '#9aa9ad'
   const beamColor = darkTheme ? '#3a4548' : '#aebbc0'
+  const floorOpacity = focusMode ? 0.22 : 1
+  const wallOpacity = focusMode ? 0.1 : 1
+  const structureOpacity = focusMode ? 0.18 : 1
   return (
     <group>
       <CurvedFactoryBanner />
-      <Solid size={[66, 0.42, 54]} position={[0, -0.43, 0]} color={floorColor} metalness={0.08} roughness={0.94} />
-      <Solid size={[66, 5.7, 0.3]} position={[0, 2.6, -27]} color={wallColor} />
-      <Solid size={[0.3, 5.7, 54]} position={[-33, 2.6, 0]} color={wallColor} />
-      <Solid size={[0.3, 5.7, 54]} position={[33, 2.6, 0]} color={wallColor} />
-      <Solid size={[66, 1.5, 0.3]} position={[0, 0.32, 27]} color={frontWallColor} />
+      <Solid size={[66, 0.42, 54]} position={[0, -0.43, 0]} color={floorColor} opacity={floorOpacity} metalness={0.08} roughness={0.94} />
+      <Solid size={[66, 5.7, 0.3]} position={[0, 2.6, -27]} color={wallColor} opacity={wallOpacity} />
+      <Solid size={[0.3, 5.7, 54]} position={[-33, 2.6, 0]} color={wallColor} opacity={wallOpacity} />
+      <Solid size={[0.3, 5.7, 54]} position={[33, 2.6, 0]} color={wallColor} opacity={wallOpacity} />
+      <Solid size={[66, 1.5, 0.3]} position={[0, 0.32, 27]} color={frontWallColor} opacity={wallOpacity} />
       {[-30, 30].map((x) => (
         <group key={x}>
-          {[-22, 0, 22].map((z) => <Solid key={z} size={[0.42, 7.2, 0.42]} position={[x, 3.55, z]} color={supportColor} />)}
-          <Solid size={[0.55, 0.3, 50]} position={[x, 7.18, 0]} color={beamColor} />
+          {[-22, 0, 22].map((z) => <Solid key={z} size={[0.42, 7.2, 0.42]} position={[x, 3.55, z]} color={supportColor} opacity={structureOpacity} />)}
+          <Solid size={[0.55, 0.3, 50]} position={[x, 7.18, 0]} color={beamColor} opacity={structureOpacity} />
         </group>
       ))}
       {[-24, -12, 0, 12, 24].map((z) => (
         <group key={z}>
-          <Solid size={[62, 0.22, 0.22]} position={[0, 7.8, z]} color={beamColor} />
-          <Solid size={[1.2, 0.08, 0.42]} position={[-17, 7.55, z]} color="#e4ecdf" />
-          <Solid size={[1.2, 0.08, 0.42]} position={[17, 7.55, z]} color="#e4ecdf" />
+          <Solid size={[62, 0.22, 0.22]} position={[0, 7.8, z]} color={beamColor} opacity={structureOpacity} />
+          <Solid size={[1.2, 0.08, 0.42]} position={[-17, 7.55, z]} color="#e4ecdf" opacity={structureOpacity} />
+          <Solid size={[1.2, 0.08, 0.42]} position={[17, 7.55, z]} color="#e4ecdf" opacity={structureOpacity} />
         </group>
       ))}
-      <Solid size={[6, 0.035, 0.16]} position={[0, 0.01, 0]} color="#8a9997" />
-      <Solid size={[0.16, 0.035, 4.2]} position={[0, 0.01, 0]} color="#8a9997" />
-      <Solid size={[0.14, 0.04, 48]} position={[-30.8, 0.015, 0]} color="#a08a69" />
-      <Solid size={[0.14, 0.04, 48]} position={[30.8, 0.015, 0]} color="#a08a69" />
-      <Solid size={[60, 0.04, 0.14]} position={[0, 0.015, -24.8]} color="#a08a69" />
-      <Solid size={[60, 0.04, 0.14]} position={[0, 0.015, 24.8]} color="#a08a69" />
+      <Solid size={[6, 0.035, 0.16]} position={[0, 0.01, 0]} color="#8a9997" opacity={structureOpacity} />
+      <Solid size={[0.16, 0.035, 4.2]} position={[0, 0.01, 0]} color="#8a9997" opacity={structureOpacity} />
+      <Solid size={[0.14, 0.04, 48]} position={[-30.8, 0.015, 0]} color="#a08a69" opacity={structureOpacity} />
+      <Solid size={[0.14, 0.04, 48]} position={[30.8, 0.015, 0]} color="#a08a69" opacity={structureOpacity} />
+      <Solid size={[60, 0.04, 0.14]} position={[0, 0.015, -24.8]} color="#a08a69" opacity={structureOpacity} />
+      <Solid size={[60, 0.04, 0.14]} position={[0, 0.015, 24.8]} color="#a08a69" opacity={structureOpacity} />
     </group>
   )
 }
@@ -919,14 +970,24 @@ function CameraFocus({
       return
     }
 
-    const target = new THREE.Vector3(machine.x, 1, machine.z)
+    const target = new THREE.Vector3(machine.x, 1.45, machine.z)
     const room = FACTORY_ROOMS.find((item) => item.id === machine.roomId)
+    const defaultOffset = new THREE.Vector3(
+      room && room.centerX < 0 ? 3.6 : -3.6,
+      6.2,
+      room && room.centerZ < 0 ? 4.2 : -4.2,
+    )
+    const faultOffset = machine.kind === 'finisher'
+      ? new THREE.Vector3(-3.6, 5.1, 6.2)
+      : machine.kind === 'conveyor'
+        ? new THREE.Vector3(5.2, 4.8, -6)
+        : machine.kind === 'assembly'
+          ? new THREE.Vector3(3.4, 5.3, 5.8)
+          : machine.kind === 'palletizer'
+            ? new THREE.Vector3(6, 5.3, 2.9)
+            : defaultOffset
     goal.current = {
-      position: target.clone().add(new THREE.Vector3(
-        room && room.centerX < 0 ? 6 : -6,
-        10,
-        room && room.centerZ < 0 ? 6 : -6,
-      )),
+      position: target.clone().add(machine.failurePart ? faultOffset : defaultOffset),
       target,
     }
   }, [selectedId])
@@ -992,8 +1053,8 @@ function FactoryScene({
       <fog attach="fog" args={[darkTheme ? '#11181a' : '#edf2f4', 78, 130]} />
       <hemisphereLight args={darkTheme ? ['#bde6e7', '#222b2d', 1.25] : ['#ffffff', '#b8c5c8', 1.55]} />
       <directionalLight position={[2, 22, 13]} intensity={2.4} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
-      <pointLight position={[0, 7, 0]} color={darkTheme ? '#76979d' : '#b4dce0'} intensity={darkTheme ? 18 : 14} distance={34} decay={2} />
-      <FactoryStructure darkTheme={darkTheme} />
+      <pointLight position={[0, 7, 0]} color={darkTheme ? '#76979d' : '#b4dce0'} intensity={selectedId ? 5 : darkTheme ? 18 : 14} distance={selectedId ? 20 : 34} decay={2} />
+      <FactoryStructure darkTheme={darkTheme} focusMode={Boolean(selectedId)} />
       {FACTORY_ROOMS.map((room) => (
         <RoomCell
           key={room.id}
@@ -1276,6 +1337,14 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
               <div><span className="live-dot" /> LIVE DIGITAL TWIN <span className="scene-divider">/</span> TOP-DOWN FLOOR VIEW</div>
               <div className="scene-tools"><span>ORBIT: DRAG</span><span>ZOOM: SCROLL</span><span>SELECT: CLICK</span></div>
             </div>
+            {selectedMachine && selectedRoom && (
+              <div className="scene-context-bar" aria-live="polite">
+                <span>ROOM {selectedRoom.number}</span>
+                <b aria-hidden="true">→</b>
+                <strong>MACHINE {selectedMachine.id}</strong>
+                <button onClick={() => setSelectedId('')} type="button">Reset view</button>
+              </div>
+            )}
             <div className="canvas-wrap">
               <FactoryScene selectedId={selectedId} pausedIds={pausedIds} recoveredIds={recoveredIds} simulationRunning={running} darkTheme={theme === 'dark'} onSelect={setSelectedId} />
               <div className="scene-note"><span className="door-marker" /> CLEAR CENTRAL AISLE <span>·</span> OPERATORS + BELT FLOW SIMULATED</div>
@@ -1329,7 +1398,7 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
                   </svg>
                   <div className="performance-axis"><span>12 ticks ago</span><span>Now</span></div>
                 </section>
-                {selectedMachine.failurePart && ['Critical', 'Offline'].includes(selectedMachineStatus ?? '') ? (
+                {selectedMachine.failurePart && ['Warning', 'Critical', 'Offline'].includes(selectedMachineStatus ?? '') ? (
                   <>
                     <p className="failed-part-note">Failed part: <strong>{selectedMachine.failurePart}</strong></p>
                     <button className="station-control station-recovery" onClick={() => recoverMachine(selectedMachine)}>

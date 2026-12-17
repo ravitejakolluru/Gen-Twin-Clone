@@ -108,7 +108,7 @@ const stationSpecs: Array<{
     line: 'ASM-02',
     stations: [
       { name: 'Robotic Welding Cell', kind: 'welder' },
-      { name: 'Fixture Assembly Bench', kind: 'assembly', status: 'Warning' },
+      { name: 'Fixture Assembly Bench', kind: 'assembly', status: 'Warning', failurePart: 'Rotary fixture' },
       { name: 'Articulated Pick-and-Place', kind: 'robot' },
     ],
   },
@@ -126,7 +126,7 @@ const stationSpecs: Array<{
     line: 'PKG-04',
     stations: [
       { name: 'Automatic Case Packer', kind: 'packer' },
-      { name: 'Palletizing Robot', kind: 'palletizer', status: 'Warning' },
+      { name: 'Palletizing Robot', kind: 'palletizer', status: 'Warning', failurePart: 'End-effector gripper' },
       { name: 'Dispatch Roller Conveyor', kind: 'conveyor', status: 'Offline', failurePart: 'Drive motor' },
     ],
   },
