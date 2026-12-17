@@ -22,20 +22,24 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeContext.Provider value={{ theme, toggleTheme }}>{children}</ThemeContext.Provider>
 }
 
-export function ThemeToggle({ className = '' }: { className?: string }) {
+export function useTheme() {
   const context = useContext(ThemeContext)
-  if (!context) throw new Error('ThemeToggle must be used within ThemeProvider')
+  if (!context) throw new Error('useTheme must be used within ThemeProvider')
+  return context
+}
 
-  const nextTheme = context.theme === 'light' ? 'dark' : 'light'
+export function ThemeToggle({ className = '' }: { className?: string }) {
+  const { theme, toggleTheme } = useTheme()
+  const nextTheme = theme === 'light' ? 'dark' : 'light'
   return (
     <button
       aria-label={`Switch to ${nextTheme} mode`}
-      aria-pressed={context.theme === 'dark'}
+      aria-pressed={theme === 'dark'}
       className={`theme-toggle ${className}`.trim()}
-      onClick={context.toggleTheme}
+      onClick={toggleTheme}
       type="button"
     >
-      <span aria-hidden="true">{context.theme === 'light' ? '◐' : '☀'}</span>
+      <span aria-hidden="true">{theme === 'light' ? '◐' : '☀'}</span>
       {nextTheme === 'dark' ? 'Dark mode' : 'Light mode'}
     </button>
   )
