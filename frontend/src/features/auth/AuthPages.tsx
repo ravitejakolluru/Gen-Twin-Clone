@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { FactoryApp } from '../factory/FactoryApp'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
+
+const FactoryApp = lazy(() => import('../factory/FactoryApp').then(({ FactoryApp: component }) => ({ default: component })))
 
 type SessionState = 'checking' | 'authenticated' | 'unauthenticated' | 'unavailable' | 'error'
 
@@ -124,7 +125,13 @@ export function ProtectedApp() {
     }
   }
 
-  if (session === 'authenticated') return <FactoryApp onLogout={logout} />
+  if (session === 'authenticated') {
+    return (
+      <Suspense fallback={<main className="auth-status-page"><div className="auth-status-card"><p>Loading factory floor…</p></div></main>}>
+        <FactoryApp onLogout={logout} />
+      </Suspense>
+    )
+  }
 
   const configurationIssue = session === 'unavailable'
   const message = session === 'checking'

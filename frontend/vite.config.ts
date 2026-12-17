@@ -11,6 +11,19 @@ export default defineConfig(({ mode }) => ({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    // The Three.js vendor chunk is 683 kB uncompressed (176 kB gzip) and only loads in the factory view.
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalizedId = id.replace(/\\/g, '/')
+          if (normalizedId.includes('/node_modules/three/')) return 'three-vendor'
+          if (normalizedId.includes('/node_modules/@react-three/')) return 'react-three-vendor'
+        },
+      },
+    },
+  },
   plugins: [{
     name: 'local-admin-session-api',
     configureServer(server) {
