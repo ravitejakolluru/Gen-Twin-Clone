@@ -762,6 +762,7 @@ function RoomCell({
 }) {
   const stationZ = room.centerZ + 0.7
   const sorted = machines.slice().sort((a, b) => a.x - b.x)
+  const showRoomSign = !selectedId || machines.some((machine) => machine.id === selectedId)
   return (
     <group>
       <Solid size={[ROOM_WIDTH, 0.18, ROOM_DEPTH]} position={[room.centerX, -0.13, room.centerZ]} color={darkTheme ? '#303938' : room.floor} metalness={0.08} roughness={0.94} />
@@ -775,13 +776,15 @@ function RoomCell({
         <meshStandardMaterial color="#e8ece5" emissive="#d4e5d8" emissiveIntensity={0.8} />
       </mesh>
       <pointLight position={[room.centerX, 6.7, room.centerZ]} color={room.accent} intensity={34} distance={20} decay={2} />
-      <Html position={[room.centerX, 4.3, room.centerZ - 5.55]} center distanceFactor={27} zIndexRange={[8, 0]}>
-        <div className="room-sign" style={{ '--room-accent': room.accent } as CSSProperties}>
-          <span>ROOM {room.number}</span>
-          <strong>{room.name}</strong>
-          <small>{room.process} / {room.id === 'fabrication' ? 'FAB-01' : room.id === 'assembly' ? 'ASM-02' : room.id === 'inspection' ? 'QLT-03' : 'PKG-04'}</small>
-        </div>
-      </Html>
+      {showRoomSign && (
+        <Html position={[room.centerX, 4.3, room.centerZ - 5.55]} center distanceFactor={27} zIndexRange={[8, 0]}>
+          <div className="room-sign" style={{ '--room-accent': room.accent } as CSSProperties}>
+            <span>ROOM {room.number}</span>
+            <strong>{room.name}</strong>
+            <small>{room.process} / {room.id === 'fabrication' ? 'FAB-01' : room.id === 'assembly' ? 'ASM-02' : room.id === 'inspection' ? 'QLT-03' : 'PKG-04'}</small>
+          </div>
+        </Html>
+      )}
       <StorageRack position={[room.centerX - 7.9, 0.02, room.centerZ - 5.05]} accent={room.accent} />
       <StorageRack position={[room.centerX + 7.9, 0.02, room.centerZ - 5.05]} accent={room.accent} />
       {sorted.slice(0, -1).map((machine, index) => (
