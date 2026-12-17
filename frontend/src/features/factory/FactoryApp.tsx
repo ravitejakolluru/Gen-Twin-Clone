@@ -760,9 +760,43 @@ function RoomCell({
   )
 }
 
+function CurvedFactoryBanner() {
+  const segmentCount = 9
+  const halfWidth = 8
+  const segmentWidth = (halfWidth * 2) / segmentCount + 0.08
+
+  return (
+    <group>
+      {Array.from({ length: segmentCount }, (_, index) => {
+        const x = -halfWidth + (index / (segmentCount - 1)) * halfWidth * 2
+        const z = 20.2 + 0.75 * (1 - (x / halfWidth) ** 2)
+        const slope = (-1.5 * x) / (halfWidth * halfWidth)
+
+        return (
+          <group key={index} position={[x, 4.35, z]} rotation-y={-Math.atan(slope)}>
+            <Solid size={[segmentWidth, 1.72, 0.28]} position={[0, 0, 0]} color="#1b252c" metalness={0.62} roughness={0.3} />
+            <Solid size={[segmentWidth, 0.055, 0.32]} position={[0, 0.82, 0]} color="#87999e" metalness={0.72} roughness={0.28} />
+            <Solid size={[segmentWidth, 0.055, 0.32]} position={[0, -0.82, 0]} color="#59696f" metalness={0.72} roughness={0.3} />
+          </group>
+        )
+      })}
+      <Solid size={[0.24, 3.35, 0.3]} position={[-8.35, 2.68, 20.2]} color="#526167" metalness={0.72} roughness={0.34} />
+      <Solid size={[0.24, 3.35, 0.3]} position={[8.35, 2.68, 20.2]} color="#526167" metalness={0.72} roughness={0.34} />
+      <Html position={[0, 4.35, 21.12]} center distanceFactor={20} zIndexRange={[20, 0]}>
+        <div className="factory-banner">
+          <span>GEN TWIN VISION</span>
+          <strong>SMART FACTORY</strong>
+          <small>FOUR PRODUCTION ROOMS / 12 MACHINES</small>
+        </div>
+      </Html>
+    </group>
+  )
+}
+
 function FactoryStructure() {
   return (
     <group>
+      <CurvedFactoryBanner />
       <Solid size={[58, 0.42, 42]} position={[0, -0.43, 0]} color="#272f31" metalness={0.08} roughness={0.94} />
       <Solid size={[58, 5.7, 0.3]} position={[0, 2.6, -21]} color="#222b2e" />
       <Solid size={[0.3, 5.7, 42]} position={[-29, 2.6, 0]} color="#222b2e" />
