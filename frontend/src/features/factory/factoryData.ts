@@ -14,8 +14,8 @@ export type MachineKind =
   | 'palletizer'
   | 'conveyor'
 
-export const ROOM_WIDTH = 20
-export const ROOM_DEPTH = 14
+export const ROOM_WIDTH = 24
+export const ROOM_DEPTH = 18
 
 export interface FactoryRoom {
   id: string
@@ -37,6 +37,7 @@ export interface FactoryMachine {
   x: number
   z: number
   status: MachineStatus
+  failurePart?: string
   temperature: number
   vibration: number
   pressure: number
@@ -51,8 +52,8 @@ export const FACTORY_ROOMS: FactoryRoom[] = [
     number: '01',
     name: 'Metal Fabrication',
     process: 'Forming and machining',
-    centerX: -13,
-    centerZ: -9,
+    centerX: -16,
+    centerZ: -12,
     accent: '#b88947',
     floor: '#e7e2d8',
   },
@@ -61,8 +62,8 @@ export const FACTORY_ROOMS: FactoryRoom[] = [
     number: '02',
     name: 'Welding & Assembly',
     process: 'Joining and assembly',
-    centerX: 13,
-    centerZ: -9,
+    centerX: 16,
+    centerZ: -12,
     accent: '#bf7864',
     floor: '#e8dfdc',
   },
@@ -71,8 +72,8 @@ export const FACTORY_ROOMS: FactoryRoom[] = [
     number: '03',
     name: 'Quality Inspection',
     process: 'Inspection and finishing',
-    centerX: -13,
-    centerZ: 9,
+    centerX: -16,
+    centerZ: 12,
     accent: '#4f95a0',
     floor: '#dce8e9',
   },
@@ -81,8 +82,8 @@ export const FACTORY_ROOMS: FactoryRoom[] = [
     number: '04',
     name: 'Packaging & Dispatch',
     process: 'Packing and shipping',
-    centerX: 13,
-    centerZ: 9,
+    centerX: 16,
+    centerZ: 12,
     accent: '#7185a6',
     floor: '#dfe5ec',
   },
@@ -91,7 +92,7 @@ export const FACTORY_ROOMS: FactoryRoom[] = [
 const stationSpecs: Array<{
   roomId: string
   line: string
-  stations: Array<{ name: string; kind: MachineKind; status?: MachineStatus }>
+  stations: Array<{ name: string; kind: MachineKind; status?: MachineStatus; failurePart?: string }>
 }> = [
   {
     roomId: 'fabrication',
@@ -116,7 +117,7 @@ const stationSpecs: Array<{
     line: 'QLT-03',
     stations: [
       { name: 'Vision Inspection Gate', kind: 'vision' },
-      { name: 'Surface Finishing Cell', kind: 'finisher', status: 'Critical' },
+      { name: 'Surface Finishing Cell', kind: 'finisher', status: 'Critical', failurePart: 'Grinding wheel' },
       { name: 'Coordinate Measuring Station', kind: 'metrology' },
     ],
   },
@@ -126,12 +127,12 @@ const stationSpecs: Array<{
     stations: [
       { name: 'Automatic Case Packer', kind: 'packer' },
       { name: 'Palletizing Robot', kind: 'palletizer', status: 'Warning' },
-      { name: 'Dispatch Roller Conveyor', kind: 'conveyor', status: 'Offline' },
+      { name: 'Dispatch Roller Conveyor', kind: 'conveyor', status: 'Offline', failurePart: 'Drive motor' },
     ],
   },
 ]
 
-const stationOffsets = [-6, 0, 6]
+const stationOffsets = [-7, 0, 7]
 
 export const FACTORY_MACHINES: FactoryMachine[] = stationSpecs.flatMap((line, roomIndex) => {
   const room = FACTORY_ROOMS.find((item) => item.id === line.roomId)
@@ -148,6 +149,7 @@ export const FACTORY_MACHINES: FactoryMachine[] = stationSpecs.flatMap((line, ro
       x: room.centerX + stationOffsets[stationIndex],
       z: room.centerZ + 0.7,
       status: station.status ?? 'Operational',
+      failurePart: station.failurePart,
       temperature: 58 + roomIndex * 1.5 + stationIndex * 1.2,
       vibration: 0.6 + stationIndex * 0.15,
       pressure: 5.2 + roomIndex * 0.1,
