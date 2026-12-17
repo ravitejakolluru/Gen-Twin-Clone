@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 const TECHNOLOGIES = ['React', 'TypeScript', 'React Three Fiber', 'Three.js', 'Vite', 'CSS']
 
 const USE_CASES = [
@@ -22,6 +24,38 @@ const USE_CASES = [
 ]
 
 export function PublicSite() {
+  const [sessionStatus, setSessionStatus] = useState<'checking' | 'authenticated' | 'anonymous' | 'unavailable' | 'error'>('checking')
+  const [logoutError, setLogoutError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    fetch('/api/auth/session', { credentials: 'same-origin' })
+      .then(async (response) => {
+        if (response.status === 503) {
+          if (active) setSessionStatus('unavailable')
+          return
+        }
+        if (!response.ok) throw new Error('Session verification failed')
+        const result = await response.json()
+        if (active) setSessionStatus(result.authenticated ? 'authenticated' : 'anonymous')
+      })
+      .catch(() => {
+        if (active) setSessionStatus('error')
+      })
+    return () => { active = false }
+  }, [])
+
+  async function logout() {
+    setLogoutError('')
+    try {
+      const response = await fetch('/api/auth/session', { method: 'DELETE', credentials: 'same-origin' })
+      if (!response.ok) throw new Error('Sign out failed')
+      window.location.replace('/')
+    } catch {
+      setLogoutError('Could not sign out. Please try again.')
+    }
+  }
+
   return (
     <div className="public-site">
       <header className="public-header">
@@ -34,7 +68,17 @@ export function PublicSite() {
           <a href="#use-cases">Use cases</a>
           <a href="#technology">Technology</a>
         </nav>
-        <a className="public-login-link" href="/login">Admin login <span aria-hidden="true">↗</span></a>
+        <div className="public-session-actions">
+          {sessionStatus === 'authenticated' ? (
+            <>
+              <a className="public-console-link" href="/app/overview">Open console</a>
+              <button className="public-login-link" onClick={logout} type="button">Log out <span aria-hidden="true">↗</span></button>
+            </>
+          ) : (
+            <a className="public-login-link" href="/login">Admin login <span aria-hidden="true">↗</span></a>
+          )}
+        </div>
+        {logoutError && <span className="public-logout-error" role="alert">{logoutError}</span>}
       </header>
 
       <main>

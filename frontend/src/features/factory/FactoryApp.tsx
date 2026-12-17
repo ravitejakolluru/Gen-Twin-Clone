@@ -1066,7 +1066,7 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
         </label>
         <div className="user-badge">
           <span>VT</span> V. TAYLOR
-          {onLogout && <button className="logout-button" onClick={onLogout} type="button">SIGN OUT</button>}
+          {onLogout && <button className="logout-button" onClick={onLogout} type="button">Log out</button>}
         </div>
       </header>
 

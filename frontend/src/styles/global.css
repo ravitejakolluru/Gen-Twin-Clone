@@ -628,7 +628,7 @@ body {
 .alert-popover-note { padding: 9px 13px; color: #98a9ad; background: rgba(255,255,255,.025); font: 8px "DM Mono", monospace; letter-spacing: .35px; }
 .nav-alert-count { display: inline-grid; min-width: 18px; height: 18px; place-items: center; margin-left: auto; padding: 0 4px; border-radius: 9px; color: #201918; background: #e6ad82; font: 9px "DM Mono", monospace; }
 .sidebar-link-current .nav-alert-count { color: #211b17; background: #f0bf93; }
-.logout-button { margin-left: 4px; padding: 5px 7px; border: 1px solid rgba(184,199,207,.2); border-radius: 4px; color: #c1cccf; background: rgba(139,163,175,.08); cursor: pointer; font: 8px "DM Mono", monospace; letter-spacing: .35px; }
+.logout-button { margin-left: 4px; padding: 6px 9px; border: 1px solid rgba(224,167,133,.4); border-radius: 4px; color: #f0c39b; background: rgba(139,163,175,.1); cursor: pointer; font: 9px "Segoe UI", Arial, sans-serif; }
 .logout-button:hover { border-color: rgba(224,167,133,.48); color: #f2c2a0; }
 
 .alert-strip { flex: 0 0 auto; overflow: hidden; border: 1px solid rgba(184,199,207,.15); border-radius: 7px; background: rgba(22,30,36,.72); }
@@ -670,7 +670,7 @@ body {
 }
 .public-header,
 .public-footer { width: min(1190px, calc(100% - 64px)); margin: 0 auto; }
-.public-header { min-height: 82px; display: flex; align-items: center; gap: 42px; border-bottom: 1px solid var(--public-line); }
+.public-header { position: relative; min-height: 82px; display: flex; align-items: center; gap: 42px; border-bottom: 1px solid var(--public-line); }
 .public-brand { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
 .public-brand > span:last-child { display: block; }
 .public-brand strong { display: block; font-size: 12px; letter-spacing: 2px; }
@@ -686,9 +686,13 @@ body {
 .public-footer > a:last-child { color: #b0bbca; text-decoration: none; font-size: 11px; }
 .public-nav a:hover,
 .public-footer > a:last-child:hover { color: #fff; }
-.public-login-link { display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid rgba(158,147,255,.36); border-radius: 6px; color: #e8e5ff; background: linear-gradient(115deg, rgba(117,81,213,.2), rgba(51,154,187,.16)); text-decoration: none; font-size: 11px; transition: transform .2s, border-color .2s; }
+.public-session-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.public-console-link { padding: 9px 11px; border: 1px solid rgba(184,199,217,.2); border-radius: 6px; color: #c1cde0; text-decoration: none; font-size: 10px; }
+.public-console-link:hover { border-color: rgba(184,199,217,.42); color: #fff; }
+.public-login-link { display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid rgba(158,147,255,.36); border-radius: 6px; color: #e8e5ff; background: linear-gradient(115deg, rgba(117,81,213,.2), rgba(51,154,187,.16)); text-decoration: none; font-size: 11px; transition: transform .2s, border-color .2s; cursor: pointer; }
 .public-login-link:hover { transform: translateY(-2px); border-color: rgba(183,175,255,.75); }
 .public-login-link span { color: #81dedc; font-size: 15px; }
+.public-logout-error { position: absolute; top: calc(100% + 6px); right: 0; z-index: 3; padding: 7px 9px; border: 1px solid rgba(247,133,126,.3); border-radius: 5px; color: #ffb4a9; background: #171622; font-size: 10px; }
 .public-hero { position: relative; width: min(1190px, calc(100% - 64px)); min-height: 560px; display: grid; grid-template-columns: .88fr 1.12fr; align-items: center; gap: 22px; margin: 0 auto; padding: 44px 0 48px; }
 .hero-copy { position: relative; z-index: 1; padding-bottom: 16px; }
 .hero-eyebrow,
@@ -863,7 +867,7 @@ body {
   .public-technology { width: min(100% - 36px,600px); }
   .public-header { min-height: 70px; gap: 12px; }
   .public-nav { display: none; }
-  .public-login-link { margin-left: auto; padding: 9px 10px; }
+  .public-login-link { padding: 9px 10px; }
   .public-hero { grid-template-columns: 1fr; gap: 0; padding-top: 50px; }
   .hero-copy { padding: 0; }
   .hero-copy h1 { font-size: clamp(43px,9vw,61px); }
