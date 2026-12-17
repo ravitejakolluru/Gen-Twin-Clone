@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
+import { ThemeToggle } from '../theme/Theme'
 
 const FactoryApp = lazy(() => import('../factory/FactoryApp').then(({ FactoryApp: component }) => ({ default: component })))
 
@@ -44,6 +45,7 @@ export function LoginPage() {
   return (
     <main className="login-page">
       <a className="login-back-link" href="/">← Back to GenTwin Vision</a>
+      <ThemeToggle className="login-theme-toggle" />
       <div className="login-decoration login-decoration-one" />
       <div className="login-decoration login-decoration-two" />
       <section className="login-card">

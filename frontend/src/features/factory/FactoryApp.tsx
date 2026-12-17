@@ -14,6 +14,7 @@ import {
   type MachineStatus,
 } from './factoryData'
 import { LocalModulePage } from './LocalModulePage'
+import { ThemeToggle, useTheme } from '../theme/Theme'
 
 const STATUS_COLORS: Record<MachineStatus, string> = {
   Operational: '#24865b',
@@ -640,11 +641,11 @@ function MachineStation({
   )
 }
 
-function RoomWalls({ room }: { room: FactoryRoom }) {
+function RoomWalls({ room, darkTheme }: { room: FactoryRoom; darkTheme: boolean }) {
   const halfW = ROOM_WIDTH / 2
   const halfD = ROOM_DEPTH / 2
   const height = 3.15
-  const wallColor = '#d6e0e5'
+  const wallColor = darkTheme ? '#79a1a5' : '#d6e0e5'
   const innerX = room.centerX < 0 ? room.centerX + halfW : room.centerX - halfW
   const gap = 3.5
   const segmentLength = (ROOM_DEPTH - gap) / 2
@@ -702,6 +703,7 @@ function RoomCell({
   selectedId,
   pausedIds,
   simulationRunning,
+  darkTheme,
   onSelect,
 }: {
   room: FactoryRoom
@@ -709,18 +711,19 @@ function RoomCell({
   selectedId: string
   pausedIds: Set<string>
   simulationRunning: boolean
+  darkTheme: boolean
   onSelect: (id: string) => void
 }) {
   const stationZ = room.centerZ + 0.7
   const sorted = machines.slice().sort((a, b) => a.x - b.x)
   return (
     <group>
-      <Solid size={[ROOM_WIDTH, 0.18, ROOM_DEPTH]} position={[room.centerX, -0.13, room.centerZ]} color={room.floor} metalness={0.08} roughness={0.94} />
+      <Solid size={[ROOM_WIDTH, 0.18, ROOM_DEPTH]} position={[room.centerX, -0.13, room.centerZ]} color={darkTheme ? '#303938' : room.floor} metalness={0.08} roughness={0.94} />
       <Solid size={[ROOM_WIDTH, 0.045, 0.12]} position={[room.centerX, -0.018, room.centerZ - ROOM_DEPTH / 2 + 0.42]} color={room.accent} metalness={0.12} />
       <Solid size={[ROOM_WIDTH, 0.045, 0.12]} position={[room.centerX, -0.018, room.centerZ + ROOM_DEPTH / 2 - 0.42]} color={room.accent} metalness={0.12} />
       <Solid size={[0.12, 0.045, ROOM_DEPTH - 0.84]} position={[room.centerX - ROOM_WIDTH / 2 + 0.42, -0.018, room.centerZ]} color={room.accent} metalness={0.12} />
       <Solid size={[0.12, 0.045, ROOM_DEPTH - 0.84]} position={[room.centerX + ROOM_WIDTH / 2 - 0.42, -0.018, room.centerZ]} color={room.accent} metalness={0.12} />
-      <RoomWalls room={room} />
+      <RoomWalls room={room} darkTheme={darkTheme} />
       <mesh position={[room.centerX, 7.5, room.centerZ - 1]}>
         <boxGeometry args={[5.2, 0.14, 0.7]} />
         <meshStandardMaterial color="#e8ece5" emissive="#d4e5d8" emissiveIntensity={0.8} />
@@ -798,24 +801,29 @@ function CurvedFactoryBanner() {
   )
 }
 
-function FactoryStructure() {
+function FactoryStructure({ darkTheme }: { darkTheme: boolean }) {
+  const floorColor = darkTheme ? '#272f31' : '#e3e9eb'
+  const wallColor = darkTheme ? '#222b2e' : '#dce4e7'
+  const frontWallColor = darkTheme ? '#30393a' : '#cbd6da'
+  const supportColor = darkTheme ? '#566467' : '#9aa9ad'
+  const beamColor = darkTheme ? '#3a4548' : '#aebbc0'
   return (
     <group>
       <CurvedFactoryBanner />
-      <Solid size={[58, 0.42, 42]} position={[0, -0.43, 0]} color="#e3e9eb" metalness={0.08} roughness={0.94} />
-      <Solid size={[58, 5.7, 0.3]} position={[0, 2.6, -21]} color="#dce4e7" />
-      <Solid size={[0.3, 5.7, 42]} position={[-29, 2.6, 0]} color="#dce4e7" />
-      <Solid size={[0.3, 5.7, 42]} position={[29, 2.6, 0]} color="#dce4e7" />
-      <Solid size={[58, 1.5, 0.3]} position={[0, 0.32, 21]} color="#cbd6da" />
+      <Solid size={[58, 0.42, 42]} position={[0, -0.43, 0]} color={floorColor} metalness={0.08} roughness={0.94} />
+      <Solid size={[58, 5.7, 0.3]} position={[0, 2.6, -21]} color={wallColor} />
+      <Solid size={[0.3, 5.7, 42]} position={[-29, 2.6, 0]} color={wallColor} />
+      <Solid size={[0.3, 5.7, 42]} position={[29, 2.6, 0]} color={wallColor} />
+      <Solid size={[58, 1.5, 0.3]} position={[0, 0.32, 21]} color={frontWallColor} />
       {[-25, 25].map((x) => (
         <group key={x}>
-          {[-17.5, 0, 17.5].map((z) => <Solid key={z} size={[0.42, 7.2, 0.42]} position={[x, 3.55, z]} color="#9aa9ad" />)}
-          <Solid size={[0.55, 0.3, 38]} position={[x, 7.18, 0]} color="#aebbc0" />
+          {[-17.5, 0, 17.5].map((z) => <Solid key={z} size={[0.42, 7.2, 0.42]} position={[x, 3.55, z]} color={supportColor} />)}
+          <Solid size={[0.55, 0.3, 38]} position={[x, 7.18, 0]} color={beamColor} />
         </group>
       ))}
       {[-18, -9, 0, 9, 18].map((z) => (
         <group key={z}>
-          <Solid size={[52, 0.22, 0.22]} position={[0, 7.8, z]} color="#aebbc0" />
+          <Solid size={[52, 0.22, 0.22]} position={[0, 7.8, z]} color={beamColor} />
           <Solid size={[1.2, 0.08, 0.42]} position={[-17, 7.55, z]} color="#e4ecdf" />
           <Solid size={[1.2, 0.08, 0.42]} position={[17, 7.55, z]} color="#e4ecdf" />
         </group>
@@ -885,11 +893,13 @@ function FactoryScene({
   selectedId,
   pausedIds,
   simulationRunning,
+  darkTheme,
   onSelect,
 }: {
   selectedId: string
   pausedIds: Set<string>
   simulationRunning: boolean
+  darkTheme: boolean
   onSelect: (id: string) => void
 }) {
   const controls = useRef<ComponentRef<typeof OrbitControls> | null>(null)
@@ -913,12 +923,12 @@ function FactoryScene({
       onPointerMissed={() => onSelect('')}
       aria-label="Interactive factory floor with four separated production rooms"
     >
-      <color attach="background" args={['#edf2f4']} />
-      <fog attach="fog" args={['#edf2f4', 78, 130]} />
-      <hemisphereLight args={['#ffffff', '#b8c5c8', 1.55]} />
+      <color attach="background" args={[darkTheme ? '#11181a' : '#edf2f4']} />
+      <fog attach="fog" args={[darkTheme ? '#11181a' : '#edf2f4', 78, 130]} />
+      <hemisphereLight args={darkTheme ? ['#bde6e7', '#222b2d', 1.25] : ['#ffffff', '#b8c5c8', 1.55]} />
       <directionalLight position={[2, 22, 13]} intensity={2.4} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
-      <pointLight position={[0, 7, 0]} color="#b4dce0" intensity={14} distance={34} decay={2} />
-      <FactoryStructure />
+      <pointLight position={[0, 7, 0]} color={darkTheme ? '#76979d' : '#b4dce0'} intensity={darkTheme ? 18 : 14} distance={34} decay={2} />
+      <FactoryStructure darkTheme={darkTheme} />
       {FACTORY_ROOMS.map((room) => (
         <RoomCell
           key={room.id}
@@ -927,6 +937,7 @@ function FactoryScene({
           selectedId={selectedId}
           pausedIds={pausedIds}
           simulationRunning={simulationRunning}
+          darkTheme={darkTheme}
           onSelect={onSelect}
         />
       ))}
@@ -950,6 +961,7 @@ function statusFor(machine: FactoryMachine, pausedIds: Set<string>): MachineStat
 }
 
 export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
+  const { theme } = useTheme()
   const [selectedId, setSelectedId] = useState(() => {
     const machineId = new URLSearchParams(window.location.search).get('machine')
     return machineId && FACTORY_MACHINES.some((machine) => machine.id === machineId) ? machineId : ''
@@ -1029,6 +1041,7 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
     <div className="factory-app">
       <header className="topbar">
         <div className="topbar-status"><i /> SIMULATION ONLINE <span>NO HARDWARE CONNECTED</span></div>
+        <ThemeToggle className="console-theme-toggle" />
         <div className="alert-menu">
           <button
             aria-expanded={alertsOpen}
@@ -1181,7 +1194,7 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
               <div className="scene-tools"><span>ORBIT: DRAG</span><span>ZOOM: SCROLL</span><span>SELECT: CLICK</span></div>
             </div>
             <div className="canvas-wrap">
-              <FactoryScene selectedId={selectedId} pausedIds={pausedIds} simulationRunning={running} onSelect={setSelectedId} />
+              <FactoryScene selectedId={selectedId} pausedIds={pausedIds} simulationRunning={running} darkTheme={theme === 'dark'} onSelect={setSelectedId} />
               <div className="scene-note"><span className="door-marker" /> CLEAR CENTRAL AISLE <span>·</span> OPERATORS + BELT FLOW SIMULATED</div>
             </div>
             <div className="room-legend">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ThemeToggle } from '../theme/Theme'
 
 const TECHNOLOGIES = ['React', 'TypeScript', 'React Three Fiber', 'Three.js', 'Vite', 'CSS']
 
@@ -68,6 +69,7 @@ export function PublicSite() {
           <a href="#use-cases">Use cases</a>
           <a href="#technology">Technology</a>
         </nav>
+        <ThemeToggle className="public-theme-toggle" />
         <div className="public-session-actions">
           {sessionStatus === 'authenticated' ? (
             <>
