@@ -919,7 +919,7 @@ export function FactoryApp() {
   const [running, setRunning] = useState(true)
   const [tick, setTick] = useState(0)
   const [search, setSearch] = useState('')
-  const activePath = window.location.pathname
+  const activePath = window.location.pathname === '/' ? '/app/overview' : window.location.pathname
 
   useEffect(() => {
     if (!running) return
