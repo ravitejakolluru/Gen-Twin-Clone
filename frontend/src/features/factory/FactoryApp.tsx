@@ -1,0 +1,1147 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ComponentRef, CSSProperties } from 'react'
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
+import { Html, OrbitControls } from '@react-three/drei'
+import * as THREE from 'three'
+import {
+  FACTORY_MACHINES,
+  FACTORY_ROOMS,
+  ROOM_DEPTH,
+  ROOM_WIDTH,
+  type FactoryMachine,
+  type FactoryRoom,
+  type MachineKind,
+  type MachineStatus,
+} from './factoryData'
+import { LocalModulePage } from './LocalModulePage'
+
+const STATUS_COLORS: Record<MachineStatus, string> = {
+  Operational: '#35d39a',
+  Warning: '#f1b84d',
+  Critical: '#ff5964',
+  Offline: '#7d8b91',
+  Paused: '#66bad0',
+}
+
+const NAV_SECTIONS = [
+  {
+    title: 'Monitor',
+    links: [
+      { label: 'Overview', icon: 'OV', href: '/app/overview' },
+      { label: 'Machines', icon: 'MC', href: '/app/machines' },
+      { label: 'Incidents', icon: 'IN', href: '/app/incidents' },
+      { label: 'Review queue', icon: 'RQ', href: '/app/review' },
+    ],
+  },
+  {
+    title: 'Intelligence',
+    links: [
+      { label: 'AI Assistant', icon: 'AI', href: '/app/assistant' },
+      { label: 'Analytics', icon: 'AN', href: '/app/analytics' },
+      { label: 'Results', icon: 'RS', href: '/app/results' },
+    ],
+  },
+]
+
+function Solid({
+  size,
+  position,
+  color,
+  opacity = 1,
+  metalness = 0.4,
+  roughness = 0.55,
+  rotation,
+}: {
+  size: [number, number, number]
+  position: [number, number, number]
+  color: string
+  opacity?: number
+  metalness?: number
+  roughness?: number
+  rotation?: [number, number, number]
+}) {
+  return (
+    <mesh position={position} rotation={rotation} castShadow receiveShadow>
+      <boxGeometry args={size} />
+      <meshStandardMaterial
+        color={color}
+        metalness={metalness}
+        roughness={roughness}
+        transparent={opacity < 1}
+        opacity={opacity}
+        depthWrite={opacity === 1}
+      />
+    </mesh>
+  )
+}
+
+function Cylinder({
+  position,
+  radius,
+  length,
+  color,
+  rotation = [0, 0, Math.PI / 2],
+}: {
+  position: [number, number, number]
+  radius: number
+  length: number
+  color: string
+  rotation?: [number, number, number]
+}) {
+  return (
+    <mesh position={position} rotation={rotation} castShadow>
+      <cylinderGeometry args={[radius, radius, length, 18]} />
+      <meshStandardMaterial color={color} metalness={0.72} roughness={0.34} />
+    </mesh>
+  )
+}
+
+function RobotArm({ accent, running }: { accent: string; running: boolean }) {
+  const shoulder = useMemo(() => new THREE.Group(), [])
+  const elbow = useMemo(() => new THREE.Group(), [])
+  useFrame(({ clock }) => {
+    if (!running) return
+    shoulder.rotation.y = Math.sin(clock.elapsedTime * 0.72) * 0.7
+    elbow.rotation.z = -0.66 + Math.sin(clock.elapsedTime * 0.92 + 0.6) * 0.24
+  })
+  return (
+    <group>
+      <mesh position={[0, 0.43, 0]} castShadow>
+        <cylinderGeometry args={[0.7, 0.82, 0.36, 24]} />
+        <meshStandardMaterial color="#313c40" metalness={0.7} roughness={0.4} />
+      </mesh>
+      <primitive object={shoulder} position={[0, 0.64, 0]}>
+        <mesh position={[0, 0.72, 0]} castShadow>
+          <boxGeometry args={[0.62, 1.45, 0.62]} />
+          <meshStandardMaterial color={accent} metalness={0.55} roughness={0.42} />
+        </mesh>
+        <primitive object={elbow} position={[0.48, 1.48, 0]}>
+          <mesh position={[0, 0.58, 0]} rotation-z={-0.66} castShadow>
+            <boxGeometry args={[0.54, 1.25, 0.52]} />
+            <meshStandardMaterial color="#59676a" metalness={0.72} roughness={0.34} />
+          </mesh>
+          <mesh position={[0.45, 0.5, 0]} castShadow>
+            <sphereGeometry args={[0.31, 16, 12]} />
+            <meshStandardMaterial color={accent} metalness={0.6} roughness={0.38} />
+          </mesh>
+          <mesh position={[0.67, 0.78, 0]} rotation-z={0.45} castShadow>
+            <boxGeometry args={[0.18, 0.62, 0.18]} />
+            <meshStandardMaterial color="#bac6c2" metalness={0.76} roughness={0.3} />
+          </mesh>
+        </primitive>
+      </primitive>
+    </group>
+  )
+}
+
+function FactoryWorker({
+  accent,
+  active,
+  phaseOffset,
+}: {
+  accent: string
+  active: boolean
+  phaseOffset: number
+}) {
+  const root = useRef<THREE.Group>(null)
+  const torso = useRef<THREE.Group>(null)
+  const leftArm = useRef<THREE.Group>(null)
+  const rightArm = useRef<THREE.Group>(null)
+  const leftLeg = useRef<THREE.Group>(null)
+  const rightLeg = useRef<THREE.Group>(null)
+  const leftKnee = useRef<THREE.Group>(null)
+  const rightKnee = useRef<THREE.Group>(null)
+
+  useFrame(({ clock }) => {
+    if (!root.current) return
+    const time = clock.elapsedTime + phaseOffset
+    const cycle = time % 14
+    const working = active && cycle >= 5.6 && cycle < 9.3
+    const walking = active && !working
+    const angle = cycle < 5.6
+      ? -Math.PI / 2 + (Math.PI * cycle) / 5.6
+      : cycle < 9.3
+        ? Math.PI / 2
+        : Math.PI / 2 + (Math.PI * (cycle - 9.3)) / 4.7
+
+    root.current.position.x = active ? Math.cos(angle) * 2.12 : 0
+    root.current.position.z = active ? Math.sin(angle) * 1.86 : 1.86
+    root.current.position.y = walking ? Math.abs(Math.sin(time * 7.2)) * 0.045 : 0
+
+    if (walking) {
+      root.current.rotation.y = Math.atan2(-Math.sin(angle) * 2.12, Math.cos(angle) * 1.86)
+    } else {
+      root.current.rotation.y = Math.PI
+    }
+
+    const stride = walking ? Math.sin(time * 7.2) : 0
+    if (torso.current) torso.current.rotation.x = working ? 0.1 + Math.sin(time * 3.8) * 0.025 : 0
+    if (leftLeg.current) leftLeg.current.rotation.x = stride * 0.48
+    if (rightLeg.current) rightLeg.current.rotation.x = -stride * 0.48
+    if (leftKnee.current) leftKnee.current.rotation.x = Math.max(0, -stride) * 0.48
+    if (rightKnee.current) rightKnee.current.rotation.x = Math.max(0, stride) * 0.48
+    if (leftArm.current) leftArm.current.rotation.x = working ? 0.08 : stride * 0.3
+    if (rightArm.current) rightArm.current.rotation.x = working
+      ? -0.88 - Math.sin(time * 5) * 0.12
+      : -stride * 0.3
+  })
+
+  return (
+    <group ref={root}>
+      <group ref={torso} position={[0, 1.08, 0]}>
+        <mesh position={[0, 0, 0]} castShadow>
+          <boxGeometry args={[0.46, 0.62, 0.3]} />
+          <meshStandardMaterial color="#e88736" roughness={0.78} />
+        </mesh>
+        <mesh position={[0, 0.02, 0.156]}>
+          <boxGeometry args={[0.39, 0.075, 0.018]} />
+          <meshStandardMaterial color="#e6e2a8" emissive="#d4c96e" emissiveIntensity={0.22} />
+        </mesh>
+        <mesh position={[0, -0.17, 0.156]}>
+          <boxGeometry args={[0.39, 0.075, 0.018]} />
+          <meshStandardMaterial color="#e6e2a8" emissive="#d4c96e" emissiveIntensity={0.22} />
+        </mesh>
+        <mesh position={[0, 0.44, 0]} castShadow>
+          <sphereGeometry args={[0.19, 16, 12]} />
+          <meshStandardMaterial color="#c98f68" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0.59, 0]} castShadow>
+          <cylinderGeometry args={[0.22, 0.2, 0.12, 16]} />
+          <meshStandardMaterial color={accent} roughness={0.58} />
+        </mesh>
+        <mesh position={[0, 0.65, 0]} castShadow>
+          <cylinderGeometry args={[0.15, 0.19, 0.08, 16]} />
+          <meshStandardMaterial color={accent} roughness={0.58} />
+        </mesh>
+        {([-1, 1] as const).map((side) => (
+          <group key={side} ref={side < 0 ? leftArm : rightArm} position={[side * 0.29, 0.22, 0]}>
+            <mesh position={[0, -0.17, 0]} castShadow>
+              <boxGeometry args={[0.14, 0.38, 0.16]} />
+              <meshStandardMaterial color="#e88736" roughness={0.78} />
+            </mesh>
+            <mesh position={[0, -0.39, 0.015]} castShadow>
+              <boxGeometry args={[0.12, 0.26, 0.13]} />
+              <meshStandardMaterial color="#aebbb8" roughness={0.8} />
+            </mesh>
+            <mesh position={[0, -0.54, 0.035]} castShadow>
+              <sphereGeometry args={[0.075, 10, 8]} />
+              <meshStandardMaterial color="#343e40" roughness={0.9} />
+            </mesh>
+          </group>
+        ))}
+        {([-1, 1] as const).map((side) => (
+          <group key={side} ref={side < 0 ? leftLeg : rightLeg} position={[side * 0.13, -0.36, 0]}>
+            <mesh position={[0, -0.2, 0]} castShadow>
+              <boxGeometry args={[0.18, 0.43, 0.2]} />
+              <meshStandardMaterial color="#34414a" roughness={0.88} />
+            </mesh>
+            <group ref={side < 0 ? leftKnee : rightKnee} position={[0, -0.42, 0]}>
+              <mesh position={[0, -0.18, 0]} castShadow>
+                <boxGeometry args={[0.15, 0.37, 0.16]} />
+                <meshStandardMaterial color="#46545a" roughness={0.88} />
+              </mesh>
+              <mesh position={[0, -0.25, 0.075]} castShadow>
+                <boxGeometry args={[0.2, 0.12, 0.32]} />
+                <meshStandardMaterial color="#202729" roughness={0.92} />
+              </mesh>
+            </group>
+          </group>
+        ))}
+      </group>
+    </group>
+  )
+}
+
+function ConveyorRoller({ position, running }: { position: [number, number, number]; running: boolean }) {
+  const roller = useRef<THREE.Mesh>(null)
+  useFrame((_, delta) => {
+    if (running && roller.current) roller.current.rotation.y += delta * 0.8
+  })
+  return (
+    <mesh ref={roller} position={position} rotation-x={Math.PI / 2} castShadow>
+      <cylinderGeometry args={[0.1, 0.1, 1.18, 12]} />
+      <meshStandardMaterial color="#a9b5b2" metalness={0.72} roughness={0.34} />
+    </mesh>
+  )
+}
+
+function ConveyorPackage({ running, offset = 0 }: { running: boolean; offset?: number }) {
+  const packageRef = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    if (!running || !packageRef.current) return
+    packageRef.current.position.x = -1.32 + ((clock.elapsedTime * 0.42 + offset) % 2.64)
+  })
+
+  return (
+    <group ref={packageRef} position={[-1.32 + offset, 1.12, 0]}>
+      <mesh castShadow>
+        <boxGeometry args={[0.38, 0.32, 0.38]} />
+        <meshStandardMaterial color="#b58a57" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.164, 0]}>
+        <boxGeometry args={[0.07, 0.012, 0.39]} />
+        <meshStandardMaterial color="#d5bd85" roughness={0.85} />
+      </mesh>
+    </group>
+  )
+}
+
+function TransferPackage({ running, offset = 0 }: { running: boolean; offset?: number }) {
+  const packageRef = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    if (!running || !packageRef.current) return
+    packageRef.current.position.x = -0.78 + ((clock.elapsedTime * 0.3 + offset) % 1.56)
+  })
+
+  return (
+    <group ref={packageRef} position={[-0.78 + offset, 0.99, 0]}>
+      <mesh castShadow>
+        <boxGeometry args={[0.26, 0.2, 0.28]} />
+        <meshStandardMaterial color="#b58a57" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.104, 0]}>
+        <boxGeometry args={[0.05, 0.01, 0.29]} />
+        <meshStandardMaterial color="#d5bd85" roughness={0.85} />
+      </mesh>
+    </group>
+  )
+}
+
+function LineTransfer({ running, accent }: { running: boolean; accent: string }) {
+  return (
+    <group>
+      <Solid size={[2.25, 0.18, 0.9]} position={[0, 0.69, 0]} color="#20292c" metalness={0.2} />
+      {[-0.46, 0.46].map((z) => <Solid key={z} size={[2.28, 0.2, 0.1]} position={[0, 0.83, z]} color="#98a5a2" />)}
+      <Solid size={[2.22, 0.1, 0.09]} position={[0, 0.96, 0.31]} color={accent} />
+      <TransferPackage running={running} />
+      <TransferPackage running={running} offset={0.78} />
+    </group>
+  )
+}
+
+function RollerConveyor({ running }: { running: boolean }) {
+  return (
+    <group>
+      <Solid size={[3.25, 0.18, 1.2]} position={[0, 0.68, 0]} color="#252e31" metalness={0.2} />
+      {Array.from({ length: 7 }, (_, index) => (
+        <ConveyorRoller
+          key={index}
+          position={[-1.42 + index * 0.47, 0.82, 0]}
+          running={running}
+        />
+      ))}
+      {[-0.67, 0.67].map((z) => (
+        <Solid key={z} size={[3.4, 0.24, 0.12]} position={[0, 0.94, z]} color="#e5aa49" />
+      ))}
+      <ConveyorPackage running={running} />
+      <ConveyorPackage running={running} offset={1.32} />
+    </group>
+  )
+}
+
+function MachineMechanism({
+  kind,
+  accent,
+  running,
+}: {
+  kind: MachineKind
+  accent: string
+  running: boolean
+}) {
+  const movingPart = useRef<THREE.Group>(null)
+  const weldLight = useRef<THREE.PointLight>(null)
+
+  useFrame(({ clock }, delta) => {
+    if (!running) {
+      if (weldLight.current) weldLight.current.intensity = 0
+      return
+    }
+    const time = clock.elapsedTime
+    if (movingPart.current) {
+      if (kind === 'press') {
+        movingPart.current.position.y = 2.12 - Math.max(0, Math.sin(time * 1.65)) * 0.76
+      } else if (kind === 'cutter') {
+        movingPart.current.position.x = Math.sin(time * 0.78) * 0.84
+      } else if (kind === 'drill') {
+        movingPart.current.position.y = 1.65 - Math.max(0, Math.sin(time * 1.45)) * 0.28
+        movingPart.current.rotation.y += delta * 13
+      } else if (kind === 'assembly') {
+        movingPart.current.rotation.y += delta * 0.55
+      } else if (kind === 'finisher') {
+        movingPart.current.rotation.z += delta * 3.2
+      } else if (kind === 'metrology') {
+        movingPart.current.position.x = Math.sin(time * 0.64) * 0.82
+      } else if (kind === 'packer') {
+        movingPart.current.position.y = 2.15 - Math.max(0, Math.sin(time * 2.1)) * 0.4
+      }
+    }
+    if (weldLight.current && kind === 'welder') {
+      const activeArc = Math.sin(time * 11) > 0.76
+      weldLight.current.intensity = activeArc ? 18 + Math.sin(time * 47) * 5 : 0
+    }
+  })
+
+  if (kind === 'press') {
+    return (
+      <group ref={movingPart} position={[0, 2.12, 0.05]}>
+        <Solid size={[0.72, 0.88, 0.72]} position={[0, 0, 0]} color="#aeb9b6" />
+        <Solid size={[1.12, 0.12, 0.92]} position={[0, -0.48, 0.08]} color={accent} />
+      </group>
+    )
+  }
+  if (kind === 'cutter') {
+    return (
+      <group ref={movingPart} position={[0, 2.52, -0.08]}>
+        <Solid size={[0.48, 0.24, 0.64]} position={[0, 0, 0]} color="#9aa7a4" />
+        <Solid size={[0.16, 0.62, 0.16]} position={[0, -0.39, 0.18]} color={accent} />
+        <mesh position={[0, -0.72, 0.18]}>
+          <cylinderGeometry args={[0.025, 0.025, 0.34, 8]} />
+          <meshBasicMaterial color="#6ee5f0" />
+        </mesh>
+      </group>
+    )
+  }
+  if (kind === 'drill') {
+    return (
+      <group ref={movingPart} position={[0, 1.65, 0.38]}>
+        <Cylinder position={[0, 0, 0]} radius={0.18} length={0.95} color="#c6ceca" rotation={[0, 0, 0]} />
+        <Solid size={[0.045, 0.65, 0.045]} position={[0.12, 0, 0]} color="#546165" />
+      </group>
+    )
+  }
+  if (kind === 'welder') {
+    return <pointLight ref={weldLight} position={[0.68, 1.6, 0.88]} color="#73dff2" intensity={0} distance={3} />
+  }
+  if (kind === 'assembly') {
+    return (
+      <group ref={movingPart} position={[0.34, 1.25, 0.05]}>
+        <mesh castShadow>
+          <cylinderGeometry args={[0.38, 0.42, 0.12, 20]} />
+          <meshStandardMaterial color="#91a09c" metalness={0.72} roughness={0.38} />
+        </mesh>
+        <Solid size={[0.44, 0.12, 0.34]} position={[0, 0.12, 0]} color={accent} />
+      </group>
+    )
+  }
+  if (kind === 'finisher') {
+    return (
+      <group ref={movingPart} position={[-0.82, 1.38, 1.31]}>
+        <Cylinder position={[0, 0, 0]} radius={0.55} length={0.22} color={accent} rotation={[Math.PI / 2, 0, 0]} />
+        <Cylinder position={[0, 0, 0.16]} radius={0.19} length={0.22} color="#d1d8d1" rotation={[Math.PI / 2, 0, 0]} />
+      </group>
+    )
+  }
+  if (kind === 'metrology') {
+    return (
+      <group ref={movingPart} position={[0, 2.22, -0.3]}>
+        <Solid size={[0.5, 0.3, 0.44]} position={[0, 0, 0]} color={accent} />
+        <Cylinder position={[0, -0.62, 0.44]} radius={0.07} length={0.62} color="#e1e9e4" rotation={[0, 0, 0]} />
+        <mesh position={[0, -0.96, 0.44]}>
+          <sphereGeometry args={[0.1, 12, 10]} />
+          <meshStandardMaterial color="#6ee5f0" emissive="#6ee5f0" emissiveIntensity={1.5} />
+        </mesh>
+      </group>
+    )
+  }
+  if (kind === 'packer') {
+    return (
+      <group ref={movingPart} position={[0.16, 2.15, -0.4]}>
+        <Solid size={[0.18, 1.2, 0.22]} position={[0, 0, 0]} color={accent} />
+      </group>
+    )
+  }
+  return null
+}
+
+function MachineModel({ kind, accent, running }: { kind: MachineKind; accent: string; running: boolean }) {
+  const dark = '#344044'
+  const steel = '#8b9899'
+  switch (kind) {
+    case 'press':
+      return (
+        <group>
+          <Solid size={[2.8, 0.35, 2.1]} position={[0, 0.35, 0]} color={dark} />
+          {[-1.05, 1.05].map((x) => <Solid key={x} size={[0.24, 2.35, 0.24]} position={[x, 1.55, -0.2]} color={steel} />)}
+          <Solid size={[2.55, 0.38, 1.8]} position={[0, 2.72, -0.2]} color={accent} />
+          <Solid size={[1.8, 0.22, 0.8]} position={[0, 0.75, 0.32]} color="#d6b761" />
+          <Solid size={[0.12, 1.55, 0.12]} position={[-1.42, 0.95, 0.68]} color={accent} />
+          <Solid size={[0.12, 1.55, 0.12]} position={[1.42, 0.95, 0.68]} color={accent} />
+          <MachineMechanism kind={kind} accent={accent} running={running} />
+        </group>
+      )
+    case 'cutter':
+      return (
+        <group>
+          <Solid size={[3.15, 2.2, 2.45]} position={[0, 1.35, 0]} color={dark} />
+          <Solid size={[1.55, 1.15, 0.11]} position={[-0.15, 1.42, 1.26]} color="#1a6371" opacity={0.8} metalness={0.2} />
+          <Solid size={[0.24, 1.3, 0.15]} position={[0.98, 1.4, 1.3]} color={steel} />
+          <Solid size={[0.3, 0.72, 0.15]} position={[-1.34, 1.07, 1.3]} color={accent} />
+          <Cylinder position={[0.55, 2.64, -0.35]} radius={0.15} length={0.72} color={steel} rotation={[0, 0, 0]} />
+          <Solid size={[2.7, 0.15, 0.18]} position={[0, 2.52, -0.1]} color={accent} />
+          <MachineMechanism kind={kind} accent={accent} running={running} />
+        </group>
+      )
+    case 'drill':
+      return (
+        <group>
+          <Solid size={[2.55, 0.35, 1.9]} position={[0, 0.35, 0]} color={dark} />
+          <Solid size={[0.62, 2.1, 0.62]} position={[0, 1.48, -0.35]} color={steel} />
+          <Solid size={[1.55, 0.5, 1.1]} position={[0, 2.43, -0.2]} color={accent} />
+          <Solid size={[1.55, 0.18, 1.15]} position={[0, 0.95, 0.28]} color={steel} />
+          <Solid size={[0.72, 0.26, 0.72]} position={[0, 0.57, 0.28]} color="#b89a5c" />
+          <MachineMechanism kind={kind} accent={accent} running={running} />
+        </group>
+      )
+    case 'welder':
+      return (
+        <group>
+          <Solid size={[3.05, 2.45, 2.55]} position={[0, 1.5, 0]} color="#293338" />
+          <Solid size={[2.35, 1.62, 0.08]} position={[0, 1.48, 1.32]} color="#263b40" opacity={0.56} />
+          <Solid size={[0.16, 2.25, 0.16]} position={[-1.3, 1.45, 0.92]} color={accent} />
+          <Solid size={[0.16, 2.25, 0.16]} position={[1.3, 1.45, 0.92]} color={accent} />
+          <group position={[0, 0.08, -0.15]} scale={0.64}>
+            <RobotArm accent={accent} running={running} />
+          </group>
+          <Solid size={[0.78, 0.52, 0.64]} position={[1.55, 0.72, 0.92]} color={steel} />
+          <MachineMechanism kind={kind} accent={accent} running={running} />
+        </group>
+      )
+    case 'assembly':
+      return (
+        <group>
+          <Solid size={[3.15, 0.22, 1.85]} position={[0, 1.1, 0]} color="#9b8054" />
+          {[-1.25, 1.25].map((x) => <Solid key={x} size={[0.16, 1.0, 0.16]} position={[x, 0.56, -0.62]} color={dark} />)}
+          {[-1.25, 1.25].map((x) => <Solid key={x} size={[0.16, 1.0, 0.16]} position={[x, 0.56, 0.62]} color={dark} />)}
+          <Solid size={[0.82, 0.68, 0.32]} position={[0.9, 1.53, -0.68]} color={accent} />
+          <Solid size={[1.45, 1.8, 0.2]} position={[-0.92, 1.62, -0.95]} color={dark} />
+          {[-1.55, -1.05, -0.55, -0.05, 0.45].map((x) => <Cylinder key={x} position={[x, 2.62, -0.9]} radius={0.06} length={0.9} color={steel} rotation={[0, 0, 0]} />)}
+          <Solid size={[0.46, 0.64, 0.4]} position={[-1.35, 0.42, 0.92]} color={accent} />
+          <MachineMechanism kind={kind} accent={accent} running={running} />
+        </group>
+      )
+    case 'robot':
+    case 'palletizer':
+      return (
+        <group>
+          <Solid size={[2.35, 0.26, 1.9]} position={[0, 0.28, 0]} color={dark} />
+          <group position={[0, 0.04, -0.1]} scale={kind === 'palletizer' ? 1.15 : 0.9}>
+            <RobotArm accent={accent} running={running} />
+          </group>
+          <Solid size={[1.5, 0.52, 1.1]} position={[1.58, 0.42, 0.4]} color="#b78a56" />
+        </group>
+      )
+    case 'vision':
+      return (
+        <group>
+          <RollerConveyor running={running} />
+          <Solid size={[0.18, 2.2, 0.18]} position={[-1.55, 1.9, 0]} color={steel} />
+          <Solid size={[0.18, 2.2, 0.18]} position={[1.55, 1.9, 0]} color={steel} />
+          <Solid size={[3.25, 0.22, 0.22]} position={[0, 3.0, 0]} color={accent} />
+          <Solid size={[0.58, 0.48, 0.54]} position={[0, 2.56, 0.34]} color="#243b40" />
+          <Cylinder position={[0, 2.3, 0.44]} radius={0.2} length={0.16} color="#6ee5f0" rotation={[Math.PI / 2, 0, 0]} />
+        </group>
+      )
+    case 'finisher':
+      return (
+        <group>
+          <Solid size={[3.05, 2.35, 2.35]} position={[0, 1.45, 0]} color={dark} />
+          <Solid size={[1.8, 0.92, 0.1]} position={[0.12, 1.52, 1.22]} color="#183c42" opacity={0.82} />
+          <Solid size={[0.68, 0.34, 0.13]} position={[1.06, 1.35, 1.3]} color={steel} />
+          <Solid size={[0.14, 0.72, 0.14]} position={[1.05, 2.58, -0.75]} color={accent} />
+          <MachineMechanism kind={kind} accent={accent} running={running} />
+        </group>
+      )
+    case 'metrology':
+      return (
+        <group>
+          <Solid size={[3.0, 0.28, 2.0]} position={[0, 0.4, 0]} color="#354347" />
+          <Solid size={[2.5, 0.18, 1.6]} position={[0, 0.67, 0]} color="#8c9a98" />
+          {[-1.12, 1.12].map((x) => <Solid key={x} size={[0.16, 2.25, 0.16]} position={[x, 1.82, -0.35]} color={steel} />)}
+          <Solid size={[2.52, 0.15, 0.16]} position={[0, 2.85, -0.35]} color={accent} />
+          <MachineMechanism kind={kind} accent={accent} running={running} />
+        </group>
+      )
+    case 'packer':
+      return (
+        <group>
+          <RollerConveyor running={running} />
+          <Solid size={[1.1, 1.95, 1.25]} position={[-0.7, 1.75, -0.4]} color={dark} />
+          <Solid size={[0.62, 0.72, 0.62]} position={[0.85, 1.18, 0.45]} color="#b78a56" />
+          <Solid size={[0.12, 1.2, 0.12]} position={[1.5, 1.28, 0.5]} color={steel} />
+          <MachineMechanism kind={kind} accent={accent} running={running} />
+        </group>
+      )
+    case 'conveyor':
+      return (
+        <group>
+          <RollerConveyor running={running} />
+          <Solid size={[0.55, 0.68, 0.55]} position={[-0.85, 1.3, 0]} color="#b88a55" />
+          <Solid size={[0.55, 0.68, 0.55]} position={[0.78, 1.3, 0]} color="#b88a55" />
+          <Solid size={[0.16, 0.9, 0.16]} position={[1.55, 1.24, -0.66]} color={accent} />
+        </group>
+      )
+  }
+}
+
+function MachineStation({
+  machine,
+  room,
+  selected,
+  running,
+  paused,
+  onSelect,
+}: {
+  machine: FactoryMachine
+  room: FactoryRoom
+  selected: boolean
+  running: boolean
+  paused: boolean
+  onSelect: () => void
+}) {
+  const status = paused && machine.status === 'Operational' ? 'Paused' : machine.status
+  const stationRunning = running && status !== 'Offline' && status !== 'Critical' && status !== 'Paused'
+  return (
+    <group
+      position={[machine.x, 0, machine.z]}
+      onClick={(event: ThreeEvent<MouseEvent>) => { event.stopPropagation(); onSelect() }}
+      onPointerOver={() => { document.body.style.cursor = 'pointer' }}
+      onPointerOut={() => { document.body.style.cursor = '' }}
+    >
+      <mesh position={[0, 1.45, 0]}>
+        <boxGeometry args={[4.2, 3.5, 3.25]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.025}>
+        <ringGeometry args={[selected ? 2.3 : 1.98, selected ? 2.52 : 2.12, 48]} />
+        <meshBasicMaterial color={selected ? '#f3ffff' : room.accent} transparent opacity={selected ? 1 : 0.72} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.018}>
+        <circleGeometry args={[1.94, 40]} />
+        <meshBasicMaterial color={STATUS_COLORS[status]} transparent opacity={0.09} depthWrite={false} />
+      </mesh>
+      <Solid size={[3.8, 0.22, 2.9]} position={[0, 0.18, 0]} color="#20292d" />
+      <MachineModel kind={machine.kind} accent={room.accent} running={stationRunning} />
+      <mesh position={[1.72, 3.05, 0.82]}>
+        <sphereGeometry args={[0.13, 14, 10]} />
+        <meshStandardMaterial color={STATUS_COLORS[status]} emissive={STATUS_COLORS[status]} emissiveIntensity={2.2} />
+      </mesh>
+      <Html position={[0, 3.72, 0]} center distanceFactor={22} zIndexRange={[12, 0]}>
+        <div className={`station-tag ${selected ? 'station-tag-selected' : ''}`}>
+          <b>{machine.id}</b>
+          <span>{machine.name}</span>
+          <i style={{ backgroundColor: STATUS_COLORS[status] }} />
+        </div>
+      </Html>
+    </group>
+  )
+}
+
+function RoomWalls({ room }: { room: FactoryRoom }) {
+  const halfW = ROOM_WIDTH / 2
+  const halfD = ROOM_DEPTH / 2
+  const height = 3.15
+  const wallColor = '#79a1a5'
+  const innerX = room.centerX < 0 ? room.centerX + halfW : room.centerX - halfW
+  const gap = 3.5
+  const segmentLength = (ROOM_DEPTH - gap) / 2
+  return (
+    <group>
+      <Solid size={[ROOM_WIDTH, height, 0.14]} position={[room.centerX, height / 2, room.centerZ - halfD]} color={wallColor} opacity={0.2} metalness={0.25} />
+      <Solid size={[ROOM_WIDTH, height, 0.14]} position={[room.centerX, height / 2, room.centerZ + halfD]} color={wallColor} opacity={0.2} metalness={0.25} />
+      <Solid size={[0.14, height, ROOM_DEPTH]} position={[room.centerX + (room.centerX < 0 ? -halfW : halfW), height / 2, room.centerZ]} color={wallColor} opacity={0.2} metalness={0.25} />
+      {[-1, 1].map((side) => (
+        <Solid
+          key={side}
+          size={[0.14, height, segmentLength]}
+          position={[innerX, height / 2, room.centerZ + side * (gap / 2 + segmentLength / 2)]}
+          color={wallColor}
+          opacity={0.2}
+          metalness={0.25}
+        />
+      ))}
+      {[-1, 1].map((side) => (
+        <Solid
+          key={`door-${side}`}
+          size={[0.26, height, 0.16]}
+          position={[innerX, height / 2, room.centerZ + side * gap / 2]}
+          color={room.accent}
+          metalness={0.56}
+        />
+      ))}
+      <Solid size={[0.24, 0.2, gap]} position={[innerX, height - 0.12, room.centerZ]} color={room.accent} />
+      <Solid size={[ROOM_WIDTH, 0.16, 0.18]} position={[room.centerX, height + 0.04, room.centerZ - halfD]} color="#849395" />
+      <Solid size={[ROOM_WIDTH, 0.16, 0.18]} position={[room.centerX, height + 0.04, room.centerZ + halfD]} color="#849395" />
+      <Solid size={[0.18, 0.16, ROOM_DEPTH]} position={[innerX, height + 0.04, room.centerZ]} color={room.accent} />
+    </group>
+  )
+}
+
+function StorageRack({ position, accent }: { position: [number, number, number]; accent: string }) {
+  return (
+    <group position={position}>
+      {[-0.68, 0.68].map((x) => (
+        <Solid key={x} size={[0.12, 1.7, 0.12]} position={[x, 0.85, 0]} color={accent} />
+      ))}
+      {[0.25, 0.82, 1.39].map((y) => (
+        <Solid key={y} size={[1.55, 0.1, 0.75]} position={[0, y, 0]} color="#667477" />
+      ))}
+      {[0.52, 1.09].map((y, index) => (
+        <Solid key={y} size={[0.76, 0.42, 0.62]} position={[index ? 0.35 : -0.35, y, 0]} color={index ? '#8c7354' : '#697c7a'} />
+      ))}
+    </group>
+  )
+}
+
+function RoomCell({
+  room,
+  machines,
+  selectedId,
+  pausedIds,
+  simulationRunning,
+  onSelect,
+}: {
+  room: FactoryRoom
+  machines: FactoryMachine[]
+  selectedId: string
+  pausedIds: Set<string>
+  simulationRunning: boolean
+  onSelect: (id: string) => void
+}) {
+  const stationZ = room.centerZ + 0.7
+  const sorted = machines.slice().sort((a, b) => a.x - b.x)
+  return (
+    <group>
+      <Solid size={[ROOM_WIDTH, 0.18, ROOM_DEPTH]} position={[room.centerX, -0.13, room.centerZ]} color={room.floor} metalness={0.08} roughness={0.94} />
+      <Solid size={[ROOM_WIDTH, 0.045, 0.12]} position={[room.centerX, -0.018, room.centerZ - ROOM_DEPTH / 2 + 0.42]} color={room.accent} metalness={0.12} />
+      <Solid size={[ROOM_WIDTH, 0.045, 0.12]} position={[room.centerX, -0.018, room.centerZ + ROOM_DEPTH / 2 - 0.42]} color={room.accent} metalness={0.12} />
+      <Solid size={[0.12, 0.045, ROOM_DEPTH - 0.84]} position={[room.centerX - ROOM_WIDTH / 2 + 0.42, -0.018, room.centerZ]} color={room.accent} metalness={0.12} />
+      <Solid size={[0.12, 0.045, ROOM_DEPTH - 0.84]} position={[room.centerX + ROOM_WIDTH / 2 - 0.42, -0.018, room.centerZ]} color={room.accent} metalness={0.12} />
+      <RoomWalls room={room} />
+      <mesh position={[room.centerX, 7.5, room.centerZ - 1]}>
+        <boxGeometry args={[5.2, 0.14, 0.7]} />
+        <meshStandardMaterial color="#e8ece5" emissive="#d4e5d8" emissiveIntensity={0.8} />
+      </mesh>
+      <pointLight position={[room.centerX, 6.7, room.centerZ]} color={room.accent} intensity={34} distance={20} decay={2} />
+      <Html position={[room.centerX, 4.3, room.centerZ - 5.55]} center distanceFactor={27} zIndexRange={[8, 0]}>
+        <div className="room-sign" style={{ '--room-accent': room.accent } as CSSProperties}>
+          <span>ROOM {room.number}</span>
+          <strong>{room.name}</strong>
+          <small>{room.process} / {room.id === 'fabrication' ? 'FAB-01' : room.id === 'assembly' ? 'ASM-02' : room.id === 'inspection' ? 'QLT-03' : 'PKG-04'}</small>
+        </div>
+      </Html>
+      <StorageRack position={[room.centerX - 7.9, 0.02, room.centerZ - 5.05]} accent={room.accent} />
+      <StorageRack position={[room.centerX + 7.9, 0.02, room.centerZ - 5.05]} accent={room.accent} />
+      {sorted.slice(0, -1).map((machine, index) => (
+        <group key={`link-${machine.id}`} position={[(machine.x + sorted[index + 1].x) / 2, 0, stationZ]}>
+          <LineTransfer running={simulationRunning} accent={room.accent} />
+        </group>
+      ))}
+      {machines.map((machine) => (
+        <group key={machine.id}>
+          <Solid size={[4.8, 0.025, 4.35]} position={[machine.x, -0.015, stationZ]} color="#d3a548" opacity={0.14} metalness={0.05} />
+          <MachineStation
+            machine={machine}
+            room={room}
+            selected={selectedId === machine.id}
+            running={simulationRunning}
+            paused={pausedIds.has(machine.id)}
+            onSelect={() => onSelect(machine.id)}
+          />
+          <group position={[machine.x, 0, machine.z]}>
+            <FactoryWorker
+              accent={room.accent}
+              active={simulationRunning && !pausedIds.has(machine.id) && ['Operational', 'Warning'].includes(machine.status)}
+              phaseOffset={FACTORY_MACHINES.indexOf(machine) * 1.13}
+            />
+          </group>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+function FactoryStructure() {
+  return (
+    <group>
+      <Solid size={[58, 0.42, 42]} position={[0, -0.43, 0]} color="#272f31" metalness={0.08} roughness={0.94} />
+      <Solid size={[58, 5.7, 0.3]} position={[0, 2.6, -21]} color="#222b2e" />
+      <Solid size={[0.3, 5.7, 42]} position={[-29, 2.6, 0]} color="#222b2e" />
+      <Solid size={[0.3, 5.7, 42]} position={[29, 2.6, 0]} color="#222b2e" />
+      <Solid size={[58, 1.5, 0.3]} position={[0, 0.32, 21]} color="#30393a" />
+      {[-25, 25].map((x) => (
+        <group key={x}>
+          {[-17.5, 0, 17.5].map((z) => <Solid key={z} size={[0.42, 7.2, 0.42]} position={[x, 3.55, z]} color="#566467" />)}
+          <Solid size={[0.55, 0.3, 38]} position={[x, 7.18, 0]} color="#3a4548" />
+        </group>
+      ))}
+      {[-18, -9, 0, 9, 18].map((z) => (
+        <group key={z}>
+          <Solid size={[52, 0.22, 0.22]} position={[0, 7.8, z]} color="#495659" />
+          <Solid size={[1.2, 0.08, 0.42]} position={[-17, 7.55, z]} color="#e4ecdf" />
+          <Solid size={[1.2, 0.08, 0.42]} position={[17, 7.55, z]} color="#e4ecdf" />
+        </group>
+      ))}
+      <Solid size={[6, 0.035, 0.16]} position={[0, 0.01, 0]} color="#8a9997" />
+      <Solid size={[0.16, 0.035, 4.2]} position={[0, 0.01, 0]} color="#8a9997" />
+      <Solid size={[0.14, 0.04, 29]} position={[0, 0.015, -18.4]} color="#d3a548" />
+      <Solid size={[0.14, 0.04, 29]} position={[0, 0.015, 18.4]} color="#d3a548" />
+    </group>
+  )
+}
+
+function CameraFocus({
+  selectedId,
+  controls,
+}: {
+  selectedId: string
+  controls: { current: ComponentRef<typeof OrbitControls> | null }
+}) {
+  const camera = useThree((state) => state.camera)
+  const goal = useRef<{ position: THREE.Vector3; target: THREE.Vector3 } | null>(null)
+
+  useEffect(() => {
+    const machine = FACTORY_MACHINES.find((item) => item.id === selectedId)
+    if (!machine) {
+      goal.current = {
+        position: new THREE.Vector3(0, 39, 42),
+        target: new THREE.Vector3(0, 0.8, 0),
+      }
+      return
+    }
+
+    const target = new THREE.Vector3(machine.x, 1, machine.z)
+    const room = FACTORY_ROOMS.find((item) => item.id === machine.roomId)
+    goal.current = {
+      position: target.clone().add(new THREE.Vector3(
+        room && room.centerX < 0 ? 6 : -6,
+        10,
+        room && room.centerZ < 0 ? 6 : -6,
+      )),
+      target,
+    }
+  }, [selectedId])
+
+  useFrame((_, delta) => {
+    const currentGoal = goal.current
+    const orbit = controls.current
+    if (!currentGoal || !orbit) return
+
+    const blend = 1 - Math.exp(-5 * delta)
+    camera.position.lerp(currentGoal.position, blend)
+    orbit.target.lerp(currentGoal.target, blend)
+    orbit.update()
+
+    if (
+      camera.position.distanceTo(currentGoal.position) < 0.05 &&
+      orbit.target.distanceTo(currentGoal.target) < 0.05
+    ) {
+      goal.current = null
+    }
+  })
+
+  return null
+}
+
+function FactoryScene({
+  selectedId,
+  pausedIds,
+  simulationRunning,
+  onSelect,
+}: {
+  selectedId: string
+  pausedIds: Set<string>
+  simulationRunning: boolean
+  onSelect: (id: string) => void
+}) {
+  const controls = useRef<ComponentRef<typeof OrbitControls> | null>(null)
+  const initialTarget = useMemo(() => new THREE.Vector3(0, 0.8, 0), [])
+
+  useEffect(() => {
+    if (!controls.current) return
+    controls.current.enablePan = false
+    controls.current.minDistance = 8
+    controls.current.maxDistance = 82
+    controls.current.minPolarAngle = 0.25
+    controls.current.maxPolarAngle = Math.PI / 2.05
+  }, [])
+
+  return (
+    <Canvas
+      shadows
+      dpr={[1, 1.5]}
+      camera={{ position: [0, 39, 42], fov: 43, near: 0.1, far: 150 }}
+      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      onPointerMissed={() => onSelect('')}
+      aria-label="Interactive factory floor with four separated production rooms"
+    >
+      <color attach="background" args={['#11181a']} />
+      <fog attach="fog" args={['#11181a', 78, 130]} />
+      <hemisphereLight args={['#bde6e7', '#222b2d', 1.25]} />
+      <directionalLight position={[2, 22, 13]} intensity={2.15} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
+      <pointLight position={[0, 7, 0]} color="#35b8cc" intensity={30} distance={34} decay={2} />
+      <FactoryStructure />
+      {FACTORY_ROOMS.map((room) => (
+        <RoomCell
+          key={room.id}
+          room={room}
+          machines={FACTORY_MACHINES.filter((machine) => machine.roomId === room.id)}
+          selectedId={selectedId}
+          pausedIds={pausedIds}
+          simulationRunning={simulationRunning}
+          onSelect={onSelect}
+        />
+      ))}
+      <OrbitControls
+        ref={controls}
+        makeDefault
+        target={initialTarget}
+        enableDamping
+      />
+      <CameraFocus selectedId={selectedId} controls={controls} />
+    </Canvas>
+  )
+}
+
+function sensorValue(value: number, tick: number, index: number, amplitude: number, precision = 1) {
+  return (value + Math.sin((tick + index * 1.7) / 4) * amplitude).toFixed(precision)
+}
+
+function statusFor(machine: FactoryMachine, pausedIds: Set<string>): MachineStatus {
+  return pausedIds.has(machine.id) && machine.status === 'Operational' ? 'Paused' : machine.status
+}
+
+export function FactoryApp() {
+  const [selectedId, setSelectedId] = useState(() => {
+    const machineId = new URLSearchParams(window.location.search).get('machine')
+    return machineId && FACTORY_MACHINES.some((machine) => machine.id === machineId) ? machineId : 'M-101'
+  })
+  const [pausedIds, setPausedIds] = useState<Set<string>>(() => new Set())
+  const [running, setRunning] = useState(true)
+  const [tick, setTick] = useState(0)
+  const [search, setSearch] = useState('')
+  const activePath = window.location.pathname
+
+  useEffect(() => {
+    if (!running) return
+    const timer = window.setInterval(() => setTick((current) => current + 1), 1200)
+    return () => window.clearInterval(timer)
+  }, [running])
+
+  const selectedMachine = FACTORY_MACHINES.find((machine) => machine.id === selectedId)
+  const selectedRoom = FACTORY_ROOMS.find((room) => room.id === selectedMachine?.roomId)
+  const selectedMachineOutput = selectedMachine
+    ? selectedMachine.output + (running && ['Operational', 'Warning'].includes(statusFor(selectedMachine, pausedIds)) ? tick * 2 : 0)
+    : 0
+  const runningCount = FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds) === 'Operational' || statusFor(machine, pausedIds) === 'Warning').length
+  const warningCount = FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds) === 'Warning').length
+  const criticalCount = FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds) === 'Critical').length
+  const openCount = warningCount + criticalCount + FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds) === 'Offline').length
+  const matchingMachines = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    if (!query) return []
+    return FACTORY_MACHINES.filter((machine) => `${machine.id} ${machine.name} ${machine.line}`.toLowerCase().includes(query)).slice(0, 5)
+  }, [search])
+
+  const openMachine = (machineId: string) => {
+    setSearch('')
+    if (activePath === '/app/overview') {
+      setSelectedId(machineId)
+      return
+    }
+    window.location.assign(`/app/overview?machine=${encodeURIComponent(machineId)}`)
+  }
+
+  const toggleMachine = (machine: FactoryMachine) => {
+    if (machine.status !== 'Operational') return
+    setPausedIds((current) => {
+      const next = new Set(current)
+      if (next.has(machine.id)) next.delete(machine.id)
+      else next.add(machine.id)
+      return next
+    })
+  }
+
+  const resetFactory = () => {
+    setTick(0)
+    setPausedIds(new Set())
+    setRunning(true)
+  }
+
+  return (
+    <div className="factory-app">
+      <header className="topbar">
+        <div className="topbar-status"><i /> SIMULATION ONLINE <span>NO HARDWARE CONNECTED</span></div>
+        <label className="machine-search">
+          <span aria-hidden="true">⌕</span>
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search machines or lines" />
+          <kbd>CTRL K</kbd>
+          {matchingMachines.length > 0 && (
+            <div className="search-results">
+              {matchingMachines.map((machine) => (
+                <button key={machine.id} onClick={() => openMachine(machine.id)}>
+                  <b>{machine.id}</b><span>{machine.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </label>
+        <div className="user-badge"><span>VT</span> V. TAYLOR</div>
+      </header>
+
+      <div className="app-workspace">
+        <aside className="sidebar" aria-label="GenTwin Vision navigation">
+          <a className="sidebar-brand" href="/app/overview">
+            <div className="brand-mark"><span /><span /><span /></div>
+            <span><strong>GenTwin Vision</strong><small>MONITOR</small></span>
+          </a>
+          <nav className="sidebar-sections">
+            {NAV_SECTIONS.map((section) => (
+              <section className="sidebar-section" key={section.title}>
+                <h2 className="sidebar-section-title">{section.title}</h2>
+                <div className="sidebar-links">
+                  {section.links.map((link) => {
+                    const current = activePath === link.href
+                    return (
+                    <a
+                      key={link.label}
+                      className={`sidebar-link ${current ? 'sidebar-link-current' : ''}`}
+                      href={link.href}
+                      aria-current={current ? 'page' : undefined}
+                    >
+                      <span className="nav-icon">{link.icon}</span>
+                      <span>{link.label}</span>
+                      {current && <small>CURRENT PAGE</small>}
+                    </a>
+                    )
+                  })}
+                </div>
+              </section>
+            ))}
+          </nav>
+          <div className="sidebar-footer">
+            <span><i /> FACTORY SIMULATION</span>
+            <b>4 ROOMS <em>/</em> 12 STATIONS</b>
+          </div>
+        </aside>
+
+        <main className="factory-main">
+        {activePath === '/app/overview' ? (
+          <>
+        <div className="page-heading">
+          <div>
+            <div className="eyebrow">DIGITAL TWIN / FACTORY FLOOR</div>
+            <h1>Smart Factory Overview</h1>
+            <p>Four independent production rooms, each with dedicated stations and clear safety spacing.</p>
+          </div>
+          <div className="simulation-controls">
+            <button className={`control-button ${running ? 'control-active' : ''}`} onClick={() => setRunning((value) => !value)}>
+              <span className="control-icon">{running ? 'II' : '>'}</span>{running ? 'Pause simulation' : 'Resume simulation'}
+            </button>
+            <button className="icon-button" onClick={resetFactory} aria-label="Reset factory simulation">RESET</button>
+          </div>
+        </div>
+
+        <section className="metrics" aria-label="Factory summary">
+          <div className="metric-card"><span>INSTALLED STATIONS</span><strong>12</strong><small>Across 4 separated rooms</small></div>
+          <div className="metric-card"><span>RUNNING</span><strong className="green-text">{runningCount}<i> / 12</i></strong><small>Active or operating with warning</small></div>
+          <div className="metric-card"><span>ACTIVE ALERTS</span><strong className={openCount ? 'amber-text' : ''}>{openCount}</strong><small>{warningCount} warnings · {criticalCount} critical · {openCount - warningCount - criticalCount} offline</small></div>
+          <div className="metric-card"><span>SIMULATION TICK</span><strong>{String(tick).padStart(4, '0')}</strong><small>{running ? 'Sensor stream advancing' : 'Simulation paused'}</small></div>
+        </section>
+
+        <section className="floor-workspace">
+          <div className="scene-panel">
+            <div className="scene-heading">
+              <div><span className="live-dot" /> LIVE DIGITAL TWIN <span className="scene-divider">/</span> TOP-DOWN FLOOR VIEW</div>
+              <div className="scene-tools"><span>ORBIT: DRAG</span><span>ZOOM: SCROLL</span><span>SELECT: CLICK</span></div>
+            </div>
+            <div className="canvas-wrap">
+              <FactoryScene selectedId={selectedId} pausedIds={pausedIds} simulationRunning={running} onSelect={setSelectedId} />
+              <div className="scene-note"><span className="door-marker" /> CLEAR CENTRAL AISLE <span>·</span> OPERATORS + BELT FLOW SIMULATED</div>
+            </div>
+            <div className="room-legend">
+              {FACTORY_ROOMS.map((room) => (
+                <div key={room.id}><i style={{ backgroundColor: room.accent }} /><b>ROOM {room.number}</b><span>{room.name}</span><small>3 stations</small></div>
+              ))}
+            </div>
+          </div>
+
+          <aside className="inspector">
+            {selectedMachine && selectedRoom ? (
+              <section className="machine-inspector">
+                <div className="panel-kicker">SELECTED STATION</div>
+                <div className="machine-title">
+                  <div className="machine-avatar" style={{ '--room-accent': selectedRoom.accent } as CSSProperties}>
+                    {selectedRoom.number}
+                  </div>
+                  <div><h2>{selectedMachine.name}</h2><p>{selectedMachine.id} <span>·</span> {selectedMachine.line}</p></div>
+                </div>
+                <div className="machine-status">
+                  <i style={{ backgroundColor: STATUS_COLORS[statusFor(selectedMachine, pausedIds)] }} />
+                  {statusFor(selectedMachine, pausedIds)}
+                  <span>{selectedMachine.health}% health</span>
+                </div>
+                <div className="room-chip" style={{ '--room-accent': selectedRoom.accent } as CSSProperties}>
+                  ROOM {selectedRoom.number} <span>{selectedRoom.name}</span>
+                </div>
+                <div className="sensor-grid">
+                  <Sensor name="Temperature" value={sensorValue(selectedMachine.temperature, tick, 1, 1.8)} unit="°C" />
+                  <Sensor name="Vibration" value={sensorValue(selectedMachine.vibration, tick, 3, 0.12, 2)} unit="mm/s" />
+                  <Sensor name="Pressure" value={sensorValue(selectedMachine.pressure, tick, 5, 0.18, 1)} unit="bar" />
+                  <Sensor name="Operating speed" value={selectedMachine.speed.toLocaleString()} unit="RPM" />
+                  <Sensor name="Production count" value={selectedMachineOutput.toLocaleString()} unit="units" />
+                  <Sensor name="Utilization" value={selectedMachine.status === 'Offline' ? '0' : String(82 + (tick % 7))} unit="%" />
+                </div>
+                <button
+                  className="station-control"
+                  disabled={selectedMachine.status !== 'Operational'}
+                  onClick={() => toggleMachine(selectedMachine)}
+                >
+                  {pausedIds.has(selectedMachine.id) ? 'Resume this station' : 'Pause this station'}
+                </button>
+                {selectedMachine.status !== 'Operational' && <p className="control-help">Individual controls are disabled for non-operational stations.</p>}
+                <p className="simulation-disclaimer">Simulated sensor data only. Controls affect this digital twin, not physical equipment.</p>
+              </section>
+            ) : (
+              <div className="empty-inspector">Select a station in the 3D factory to inspect it.</div>
+            )}
+
+            <section className="room-list">
+              <div className="panel-heading"><div><span className="panel-kicker">PRODUCTION AREAS</span><h3>Room directory</h3></div><b>04</b></div>
+              {FACTORY_ROOMS.map((room) => {
+                const roomMachines = FACTORY_MACHINES.filter((machine) => machine.roomId === room.id)
+                const roomAlerts = roomMachines.filter((machine) => ['Warning', 'Critical', 'Offline'].includes(statusFor(machine, pausedIds))).length
+                return (
+                  <button className={`room-row ${selectedRoom?.id === room.id ? 'room-row-active' : ''}`} key={room.id} onClick={() => setSelectedId(roomMachines[0].id)}>
+                    <i style={{ backgroundColor: room.accent }} />
+                    <span><b>{room.number} / {room.name}</b><small>{room.process}</small></span>
+                    <em>{roomAlerts ? `${roomAlerts} alert${roomAlerts > 1 ? 's' : ''}` : '3 ready'}</em>
+                  </button>
+                )
+              })}
+            </section>
+          </aside>
+        </section>
+        <footer className="status-footer">
+          <span><i /> Digital twin active</span>
+          <span>12 MACHINE MODELS</span>
+          <span>4 ISOLATED PRODUCTION ROOMS</span>
+          <span>DATA MODE: SIMULATED</span>
+        </footer>
+          </>
+        ) : (
+          <LocalModulePage path={activePath} search={search} tick={tick} />
+        )}
+        </main>
+      </div>
+    </div>
+  )
+}
+
+function Sensor({ name, value, unit }: { name: string; value: string; unit: string }) {
+  return (
+    <div className="sensor-card">
+      <span>{name}</span>
+      <strong>{value}<small> {unit}</small></strong>
+    </div>
+  )
+}

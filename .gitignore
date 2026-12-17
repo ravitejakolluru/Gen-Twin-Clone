@@ -1,0 +1,30 @@
+# Python environments and generated files
+.venv*/
+**/venv/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+*.py[cod]
+
+# Frontend dependencies and build output
+**/node_modules/
+**/.vite/
+**/dist/
+**/coverage/
+
+# Local configuration and data
+.env
+.env.*
+!.env.example
+*.log
+*.db
+*.sqlite
+*.sqlite3
+
+# Local training data and generated outputs
+/cv-module/datasets/
+/frontend/outputs/
+
+# Operating system files
+.DS_Store
+Thumbs.db
