@@ -793,7 +793,7 @@ function RoomCell({
 }) {
   const stationZ = room.centerZ + 0.7
   const sorted = machines.slice().sort((a, b) => a.x - b.x)
-  const showRoomSign = !selectedId || machines.some((machine) => machine.id === selectedId)
+  const showRoomSign = !selectedId
   const focusMode = Boolean(selectedId)
   const selectedRoom = Boolean(selectedId && machines.some((machine) => machine.id === selectedId))
   const roomFade = focusMode ? selectedRoom ? 0.48 : 0.22 : 1
