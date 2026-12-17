@@ -944,7 +944,7 @@ function statusFor(machine: FactoryMachine, pausedIds: Set<string>): MachineStat
   return pausedIds.has(machine.id) && machine.status === 'Operational' ? 'Paused' : machine.status
 }
 
-export function FactoryApp() {
+export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
   const [selectedId, setSelectedId] = useState(() => {
     const machineId = new URLSearchParams(window.location.search).get('machine')
     return machineId && FACTORY_MACHINES.some((machine) => machine.id === machineId) ? machineId : ''
@@ -953,6 +953,7 @@ export function FactoryApp() {
   const [running, setRunning] = useState(true)
   const [tick, setTick] = useState(0)
   const [search, setSearch] = useState('')
+  const [alertsOpen, setAlertsOpen] = useState(false)
   const activePath = window.location.pathname === '/' ? '/app/overview' : window.location.pathname
 
   useEffect(() => {
@@ -970,6 +971,12 @@ export function FactoryApp() {
   const warningCount = FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds) === 'Warning').length
   const criticalCount = FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds) === 'Critical').length
   const openCount = warningCount + criticalCount + FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds) === 'Offline').length
+  const activeAlerts = FACTORY_MACHINES
+    .filter((machine) => ['Warning', 'Critical', 'Offline'].includes(statusFor(machine, pausedIds)))
+    .sort((left, right) => {
+      const priority: Record<MachineStatus, number> = { Critical: 0, Offline: 1, Warning: 2, Operational: 3, Paused: 4 }
+      return priority[statusFor(left, pausedIds)] - priority[statusFor(right, pausedIds)]
+    })
   const matchingMachines = useMemo(() => {
     const query = search.trim().toLowerCase()
     if (!query) return []
@@ -1005,6 +1012,44 @@ export function FactoryApp() {
     <div className="factory-app">
       <header className="topbar">
         <div className="topbar-status"><i /> SIMULATION ONLINE <span>NO HARDWARE CONNECTED</span></div>
+        <div className="alert-menu">
+          <button
+            aria-expanded={alertsOpen}
+            aria-label={`View ${openCount} active machine alerts`}
+            className={`alert-trigger ${openCount ? 'alert-trigger-active' : ''}`}
+            onClick={() => setAlertsOpen((value) => !value)}
+            type="button"
+          >
+            <span className="alert-bell" aria-hidden="true">!</span>
+            <span>ALERTS</span>
+            <b>{openCount}</b>
+          </button>
+          {alertsOpen && (
+            <div className="alert-popover" role="dialog" aria-label="Active machine alerts">
+              <div className="alert-popover-heading">
+                <span>ACTIVE MACHINE ALERTS</span>
+                <a href="/app/incidents">View all</a>
+              </div>
+              {activeAlerts.length ? activeAlerts.map((machine) => {
+                const status = statusFor(machine, pausedIds)
+                const room = FACTORY_ROOMS.find((item) => item.id === machine.roomId)
+                return (
+                  <button
+                    className="alert-popover-item"
+                    key={machine.id}
+                    onClick={() => { setAlertsOpen(false); openMachine(machine.id) }}
+                    type="button"
+                  >
+                    <i className={`alert-status alert-status-${status.toLowerCase()}`} />
+                    <span><b>{machine.id} / {machine.name}</b><small>{room?.name} · {machine.line}</small></span>
+                    <em>{status}</em>
+                  </button>
+                )
+              }) : <p className="alert-popover-empty">No active machine conditions.</p>}
+              <div className="alert-popover-note">SIMULATED CONDITIONS · NO HARDWARE CONNECTED</div>
+            </div>
+          )}
+        </div>
         <label className="machine-search">
           <span aria-hidden="true">⌕</span>
           <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search machines or lines" />
@@ -1019,7 +1064,10 @@ export function FactoryApp() {
             </div>
           )}
         </label>
-        <div className="user-badge"><span>VT</span> V. TAYLOR</div>
+        <div className="user-badge">
+          <span>VT</span> V. TAYLOR
+          {onLogout && <button className="logout-button" onClick={onLogout} type="button">SIGN OUT</button>}
+        </div>
       </header>
 
       <div className="app-workspace">
@@ -1044,6 +1092,7 @@ export function FactoryApp() {
                     >
                       <span className="nav-icon">{link.icon}</span>
                       <span>{link.label}</span>
+                      {link.href === '/app/incidents' && openCount > 0 && <span className="nav-alert-count">{openCount}</span>}
                       {current && <small>CURRENT PAGE</small>}
                     </a>
                     )
@@ -1080,6 +1129,32 @@ export function FactoryApp() {
           <div className="metric-card"><span>RUNNING</span><strong className="green-text">{runningCount}<i> / 12</i></strong><small>Active or operating with warning</small></div>
           <div className="metric-card"><span>ACTIVE ALERTS</span><strong className={openCount ? 'amber-text' : ''}>{openCount}</strong><small>{warningCount} warnings · {criticalCount} critical · {openCount - warningCount - criticalCount} offline</small></div>
           <div className="metric-card"><span>SIMULATION TICK</span><strong>{String(tick).padStart(4, '0')}</strong><small>{running ? 'Sensor stream advancing' : 'Simulation paused'}</small></div>
+        </section>
+
+        <section className={`alert-strip ${openCount ? 'alert-strip-open' : 'alert-strip-clear'}`} aria-label="Current machine alerts">
+          <div className="alert-strip-heading">
+            <span className="alert-strip-indicator" />
+            <strong>{openCount ? `${openCount} active machine alerts` : 'No active machine alerts'}</strong>
+            <span>{openCount ? 'Review affected stations' : 'All simulated stations are clear'}</span>
+            <a href="/app/incidents">Incidents <span aria-hidden="true">→</span></a>
+          </div>
+          {openCount > 0 && (
+            <div className="alert-strip-items">
+              {activeAlerts.map((machine) => {
+                const status = statusFor(machine, pausedIds)
+                return (
+                  <button
+                    className={`alert-strip-item alert-strip-${status.toLowerCase()}`}
+                    key={machine.id}
+                    onClick={() => openMachine(machine.id)}
+                    type="button"
+                  >
+                    <i /> <b>{machine.id}</b> {machine.name} <span>{status}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </section>
 
         <section className="floor-workspace">
