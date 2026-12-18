@@ -108,7 +108,7 @@ const stationSpecs: Array<{
     line: 'ASM-02',
     stations: [
       { name: 'Robotic Welding Cell', kind: 'welder' },
-      { name: 'Fixture Assembly Bench', kind: 'assembly', status: 'Warning', failurePart: 'Rotary fixture' },
+      { name: 'Fixture Assembly Bench', kind: 'assembly', failurePart: 'Rotary fixture' },
       { name: 'Articulated Pick-and-Place', kind: 'robot' },
     ],
   },
@@ -117,7 +117,7 @@ const stationSpecs: Array<{
     line: 'QLT-03',
     stations: [
       { name: 'Vision Inspection Gate', kind: 'vision' },
-      { name: 'Surface Finishing Cell', kind: 'finisher', status: 'Critical', failurePart: 'Grinding wheel' },
+      { name: 'Surface Finishing Cell', kind: 'finisher', failurePart: 'Grinding wheel' },
       { name: 'Coordinate Measuring Station', kind: 'metrology' },
     ],
   },
@@ -126,8 +126,8 @@ const stationSpecs: Array<{
     line: 'PKG-04',
     stations: [
       { name: 'Automatic Case Packer', kind: 'packer' },
-      { name: 'Palletizing Robot', kind: 'palletizer', status: 'Warning', failurePart: 'End-effector gripper' },
-      { name: 'Dispatch Roller Conveyor', kind: 'conveyor', status: 'Offline', failurePart: 'Drive motor' },
+      { name: 'Palletizing Robot', kind: 'palletizer', failurePart: 'End-effector gripper' },
+      { name: 'Dispatch Roller Conveyor', kind: 'conveyor', failurePart: 'Drive motor' },
     ],
   },
 ]

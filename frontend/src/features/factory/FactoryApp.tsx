@@ -15,6 +15,20 @@ import {
 } from './factoryData'
 import { LocalModulePage } from './LocalModulePage'
 import { ThemeToggle, useTheme } from '../theme/Theme'
+import {
+  activeIncidents,
+  advanceSimulation,
+  assignTechnician,
+  machineStatus,
+  resetSimulationClock,
+  roomFor,
+  setSimulationRunning,
+  techniciansFor,
+  toggleMachinePause,
+  useFactoryState,
+  type FactoryIncident,
+  type FactoryState,
+} from './factoryState'
 
 const STATUS_COLORS: Record<MachineStatus, string> = {
   Operational: '#24865b',
@@ -31,6 +45,7 @@ const NAV_SECTIONS = [
       { label: 'Overview', icon: 'OV', href: '/app/overview' },
       { label: 'Machines', icon: 'MC', href: '/app/machines' },
       { label: 'Incidents', icon: 'IN', href: '/app/incidents' },
+      { label: 'Control Room', icon: 'CR', href: '/app/control-room' },
       { label: 'Review queue', icon: 'RQ', href: '/app/review' },
     ],
   },
@@ -107,7 +122,7 @@ function Cylinder({
   )
 }
 
-function RobotArm({ accent, running, failed = false }: { accent: string; running: boolean; failed?: boolean }) {
+function RobotArm({ accent, running, failed = false, faultColor = '#ef3434' }: { accent: string; running: boolean; failed?: boolean; faultColor?: string }) {
   const shoulder = useMemo(() => new THREE.Group(), [])
   const elbow = useMemo(() => new THREE.Group(), [])
   useFrame(({ clock }) => {
@@ -138,8 +153,8 @@ function RobotArm({ accent, running, failed = false }: { accent: string; running
           <mesh position={[0.67, 0.78, 0]} rotation-z={0.45} castShadow>
             <boxGeometry args={[0.18, 0.62, 0.18]} />
             <meshStandardMaterial
-              color={failed ? '#ef3434' : '#bac6c2'}
-              emissive={failed ? '#d10e1a' : '#000000'}
+              color={failed ? faultColor : '#bac6c2'}
+              emissive={failed ? faultColor : '#000000'}
               emissiveIntensity={failed ? 1.15 : 0}
               metalness={0.76}
               roughness={0.3}
@@ -336,7 +351,7 @@ function LineTransfer({ running, accent }: { running: boolean; accent: string })
   )
 }
 
-function RollerConveyor({ running, failed = false }: { running: boolean; failed?: boolean }) {
+function RollerConveyor({ running, failed = false, faultColor = '#ef3434' }: { running: boolean; failed?: boolean; faultColor?: string }) {
   return (
     <group>
       <Solid size={[3.25, 0.18, 1.2]} position={[0, 0.68, 0]} color="#252e31" metalness={0.2} />
@@ -353,8 +368,8 @@ function RollerConveyor({ running, failed = false }: { running: boolean; failed?
       <Solid
         size={[0.52, 0.42, 0.5]}
         position={[1.62, 0.55, -0.46]}
-        color={failed ? '#ef3434' : '#59696f'}
-        emissive={failed ? '#d10e1a' : undefined}
+        color={failed ? faultColor : '#59696f'}
+        emissive={failed ? faultColor : undefined}
         emissiveIntensity={failed ? 1.15 : 0}
         metalness={0.62}
         roughness={0.35}
@@ -370,11 +385,13 @@ function MachineMechanism({
   accent,
   running,
   failed = false,
+  faultColor = '#ef3434',
 }: {
   kind: MachineKind
   accent: string
   running: boolean
   failed?: boolean
+  faultColor?: string
 }) {
   const movingPart = useRef<THREE.Group>(null)
   const weldLight = useRef<THREE.PointLight>(null)
@@ -446,8 +463,8 @@ function MachineMechanism({
         <mesh castShadow>
           <cylinderGeometry args={[0.38, 0.42, 0.12, 20]} />
           <meshStandardMaterial
-            color={failed ? '#ef3434' : '#91a09c'}
-            emissive={failed ? '#d10e1a' : '#000000'}
+            color={failed ? faultColor : '#91a09c'}
+            emissive={failed ? faultColor : '#000000'}
             emissiveIntensity={failed ? 1.1 : 0}
             metalness={0.72}
             roughness={0.38}
@@ -456,8 +473,8 @@ function MachineMechanism({
         <Solid
           size={[0.44, 0.12, 0.34]}
           position={[0, 0.12, 0]}
-          color={failed ? '#ef3434' : accent}
-          emissive={failed ? '#d10e1a' : undefined}
+          color={failed ? faultColor : accent}
+          emissive={failed ? faultColor : undefined}
           emissiveIntensity={failed ? 1.1 : 0}
         />
       </group>
@@ -470,8 +487,8 @@ function MachineMechanism({
           position={[0, 0, 0]}
           radius={0.55}
           length={0.22}
-          color={failed ? '#ef3434' : accent}
-          emissive={failed ? '#d10e1a' : undefined}
+          color={failed ? faultColor : accent}
+          emissive={failed ? faultColor : undefined}
           emissiveIntensity={failed ? 1.1 : 0}
           rotation={[Math.PI / 2, 0, 0]}
         />
@@ -501,7 +518,7 @@ function MachineMechanism({
   return null
 }
 
-function MachineModel({ kind, accent, running, failed }: { kind: MachineKind; accent: string; running: boolean; failed: boolean }) {
+function MachineModel({ kind, accent, running, failed, faultColor }: { kind: MachineKind; accent: string; running: boolean; failed: boolean; faultColor: string }) {
   const dark = '#344044'
   const steel = '#8b9899'
   switch (kind) {
@@ -548,10 +565,10 @@ function MachineModel({ kind, accent, running, failed }: { kind: MachineKind; ac
           <Solid size={[0.16, 2.25, 0.16]} position={[-1.3, 1.45, 0.92]} color={accent} />
           <Solid size={[0.16, 2.25, 0.16]} position={[1.3, 1.45, 0.92]} color={accent} />
           <group position={[0, 0.08, -0.15]} scale={0.64}>
-            <RobotArm accent={accent} running={running} />
+            <RobotArm accent={accent} running={running} faultColor={faultColor} />
           </group>
           <Solid size={[0.78, 0.52, 0.64]} position={[1.55, 0.72, 0.92]} color={steel} />
-          <MachineMechanism kind={kind} accent={accent} running={running} failed={failed} />
+          <MachineMechanism kind={kind} accent={accent} running={running} failed={failed} faultColor={faultColor} />
         </group>
       )
     case 'assembly':
@@ -564,7 +581,7 @@ function MachineModel({ kind, accent, running, failed }: { kind: MachineKind; ac
           <Solid size={[1.45, 1.8, 0.2]} position={[-0.92, 1.62, -0.95]} color={dark} />
           {[-1.55, -1.05, -0.55, -0.05, 0.45].map((x) => <Cylinder key={x} position={[x, 2.62, -0.9]} radius={0.06} length={0.9} color={steel} rotation={[0, 0, 0]} />)}
           <Solid size={[0.46, 0.64, 0.4]} position={[-1.35, 0.42, 0.92]} color={accent} />
-          <MachineMechanism kind={kind} accent={accent} running={running} failed={failed} />
+          <MachineMechanism kind={kind} accent={accent} running={running} failed={failed} faultColor={faultColor} />
         </group>
       )
     case 'robot':
@@ -573,7 +590,7 @@ function MachineModel({ kind, accent, running, failed }: { kind: MachineKind; ac
         <group>
           <Solid size={[2.35, 0.26, 1.9]} position={[0, 0.28, 0]} color={dark} />
           <group position={[0, 0.04, -0.1]} scale={kind === 'palletizer' ? 1.15 : 0.9}>
-            <RobotArm accent={accent} running={running} failed={failed && kind === 'palletizer'} />
+            <RobotArm accent={accent} running={running} failed={failed && kind === 'palletizer'} faultColor={faultColor} />
           </group>
           <Solid size={[1.5, 0.52, 1.1]} position={[1.58, 0.42, 0.4]} color="#b78a56" />
         </group>
@@ -596,7 +613,7 @@ function MachineModel({ kind, accent, running, failed }: { kind: MachineKind; ac
           <Solid size={[1.8, 0.92, 0.1]} position={[0.12, 1.52, 1.22]} color="#183c42" opacity={0.82} />
           <Solid size={[0.68, 0.34, 0.13]} position={[1.06, 1.35, 1.3]} color={steel} />
           <Solid size={[0.14, 0.72, 0.14]} position={[1.05, 2.58, -0.75]} color={accent} />
-          <MachineMechanism kind={kind} accent={accent} running={running} failed={failed} />
+          <MachineMechanism kind={kind} accent={accent} running={running} failed={failed} faultColor={faultColor} />
         </group>
       )
     case 'metrology':
@@ -622,7 +639,7 @@ function MachineModel({ kind, accent, running, failed }: { kind: MachineKind; ac
     case 'conveyor':
       return (
         <group>
-          <RollerConveyor running={running} failed={failed} />
+          <RollerConveyor running={running} failed={failed} faultColor={faultColor} />
           <Solid size={[0.55, 0.68, 0.55]} position={[-0.85, 1.3, 0]} color="#b88a55" />
           <Solid size={[0.55, 0.68, 0.55]} position={[0.78, 1.3, 0]} color="#b88a55" />
           <Solid size={[0.16, 0.9, 0.16]} position={[1.55, 1.24, -0.66]} color={accent} />
@@ -637,8 +654,7 @@ function MachineStation({
   selected,
   showLabel,
   running,
-  pausedIds,
-  recoveredIds,
+  factoryState,
   onSelect,
 }: {
   machine: FactoryMachine
@@ -646,13 +662,14 @@ function MachineStation({
   selected: boolean
   showLabel: boolean
   running: boolean
-  pausedIds: Set<string>
-  recoveredIds: Set<string>
+  factoryState: FactoryState
   onSelect: () => void
 }) {
-  const status = statusFor(machine, pausedIds, recoveredIds)
+  const status = machineStatus(machine, factoryState)
+  const incident = activeIncidents(factoryState).find((item) => item.machineId === machine.id)
+  const faultColor = incident?.severity === 'Critical' ? '#ef3434' : '#f0bf45'
   const stationRunning = running && status !== 'Offline' && status !== 'Critical' && status !== 'Paused'
-  const failed = Boolean(machine.failurePart) && ['Warning', 'Critical', 'Offline'].includes(status)
+  const failed = Boolean(incident)
   const failurePosition: [number, number, number] = machine.kind === 'conveyor'
     ? [1.62, 0.55, -0.46]
     : machine.kind === 'assembly'
@@ -681,15 +698,15 @@ function MachineStation({
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={0.025}>
         <ringGeometry args={[selected ? 2.3 : 1.98, selected ? 2.52 : 2.12, 48]} />
-        <meshBasicMaterial color={selected ? '#c0cbcc' : room.accent} transparent opacity={selected ? 0.9 : 0.72} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={incident ? STATUS_COLORS[status] : selected ? '#c0cbcc' : room.accent} transparent opacity={selected || incident ? 0.95 : 0.72} side={THREE.DoubleSide} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={0.018}>
         <circleGeometry args={[1.94, 40]} />
-        <meshBasicMaterial color={STATUS_COLORS[status]} transparent opacity={0.09} depthWrite={false} />
+        <meshBasicMaterial color={STATUS_COLORS[status]} transparent opacity={incident ? 0.22 : 0.09} depthWrite={false} />
       </mesh>
       <Solid size={[3.8, 0.22, 2.9]} position={[0, 0.18, 0]} color="#20292d" />
-      <MachineModel kind={machine.kind} accent={room.accent} running={stationRunning} failed={failed} />
-      {failed && <pointLight position={failurePosition} color="#ff3030" intensity={3.5} distance={3} decay={2} />}
+      <MachineModel kind={machine.kind} accent={room.accent} running={stationRunning} failed={failed} faultColor={faultColor} />
+      {failed && <pointLight position={failurePosition} color={faultColor} intensity={3.5} distance={3} decay={2} />}
       <mesh position={[1.72, 3.05, 0.82]}>
         <sphereGeometry args={[0.13, 14, 10]} />
         <meshStandardMaterial color={STATUS_COLORS[status]} emissive={STATUS_COLORS[status]} emissiveIntensity={0.9} />
@@ -703,12 +720,17 @@ function MachineStation({
           </div>
         </Html>
       )}
-      {showLabel && failed && machine.failurePart && (
+      {showLabel && failed && (
         <Html position={failureLabelPosition} center distanceFactor={selected ? 8 : 22} zIndexRange={[14, 0]}>
-          <div className="failure-callout">
-            <span>FAILED COMPONENT</span>
-            <strong>{machine.failurePart}</strong>
+          <div className="failure-callout" style={{ '--fault-color': faultColor } as CSSProperties}>
+            <span>{incident?.severity.toUpperCase()} · {machine.id} · ROOM {room.number}</span>
+            <strong>{incident?.component}</strong>
           </div>
+        </Html>
+      )}
+      {showLabel && incident?.technicianId && (
+        <Html position={[0, 4.25, 0]} center distanceFactor={selected ? 8 : 22} zIndexRange={[15, 0]}>
+          <div className="technician-marker">TECHNICIAN EN ROUTE</div>
         </Html>
       )}
     </group>
@@ -776,8 +798,7 @@ function RoomCell({
   room,
   machines,
   selectedId,
-  pausedIds,
-  recoveredIds,
+  factoryState,
   simulationRunning,
   darkTheme,
   onSelect,
@@ -785,8 +806,7 @@ function RoomCell({
   room: FactoryRoom
   machines: FactoryMachine[]
   selectedId: string
-  pausedIds: Set<string>
-  recoveredIds: Set<string>
+  factoryState: FactoryState
   simulationRunning: boolean
   darkTheme: boolean
   onSelect: (id: string) => void
@@ -849,14 +869,13 @@ function RoomCell({
             selected={selectedId === machine.id}
             showLabel={!selectedId || selectedId === machine.id}
             running={simulationRunning}
-            pausedIds={pausedIds}
-            recoveredIds={recoveredIds}
+            factoryState={factoryState}
             onSelect={() => onSelect(machine.id)}
           />
           <group position={[machine.x, 0, machine.z]}>
             <FactoryWorker
               accent={room.accent}
-              active={simulationRunning && ['Operational', 'Warning'].includes(statusFor(machine, pausedIds, recoveredIds))}
+              active={simulationRunning && ['Operational', 'Warning'].includes(machineStatus(machine, factoryState))}
               phaseOffset={FACTORY_MACHINES.indexOf(machine) * 1.13}
             />
           </group>
@@ -1015,15 +1034,13 @@ function CameraFocus({
 
 function FactoryScene({
   selectedId,
-  pausedIds,
-  recoveredIds,
+  factoryState,
   simulationRunning,
   darkTheme,
   onSelect,
 }: {
   selectedId: string
-  pausedIds: Set<string>
-  recoveredIds: Set<string>
+  factoryState: FactoryState
   simulationRunning: boolean
   darkTheme: boolean
   onSelect: (id: string) => void
@@ -1061,8 +1078,7 @@ function FactoryScene({
           room={room}
           machines={FACTORY_MACHINES.filter((machine) => machine.roomId === room.id)}
           selectedId={selectedId}
-          pausedIds={pausedIds}
-          recoveredIds={recoveredIds}
+          factoryState={factoryState}
           simulationRunning={simulationRunning}
           darkTheme={darkTheme}
           onSelect={onSelect}
@@ -1079,46 +1095,41 @@ function FactoryScene({
   )
 }
 
-function sensorValue(value: number, tick: number, index: number, amplitude: number, precision = 1) {
-  return (value + Math.sin((tick + index * 1.7) / 4) * amplitude).toFixed(precision)
-}
-
-function statusFor(machine: FactoryMachine, pausedIds: Set<string>, recoveredIds: Set<string>): MachineStatus {
-  if (recoveredIds.has(machine.id)) {
-    return pausedIds.has(machine.id) ? 'Paused' : 'Operational'
-  }
-  return pausedIds.has(machine.id) && machine.status === 'Operational' ? 'Paused' : machine.status
-}
-
 export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
   const { theme } = useTheme()
+  const factoryState = useFactoryState()
   const [selectedId, setSelectedId] = useState(() => {
     const machineId = new URLSearchParams(window.location.search).get('machine')
     return machineId && FACTORY_MACHINES.some((machine) => machine.id === machineId) ? machineId : ''
   })
-  const [pausedIds, setPausedIds] = useState<Set<string>>(() => new Set())
-  const [recoveredIds, setRecoveredIds] = useState<Set<string>>(() => new Set())
-  const [running, setRunning] = useState(true)
-  const [tick, setTick] = useState(0)
+  const { running, tick } = factoryState
+  const pausedIds = new Set(factoryState.pausedMachineIds)
   const [search, setSearch] = useState('')
   const [alertsOpen, setAlertsOpen] = useState(false)
+  const [dismissedAssignments, setDismissedAssignments] = useState<string[]>(() => {
+    const stored = window.sessionStorage.getItem('gentwin.dismissed-assignments')
+    return stored ? JSON.parse(stored) as string[] : []
+  })
+  const [forcedAssignmentId, setForcedAssignmentId] = useState<string | null>(null)
   const activePath = window.location.pathname === '/' ? '/app/overview' : window.location.pathname
 
   useEffect(() => {
     if (!running) return
-    const timer = window.setInterval(() => setTick((current) => current + 1), 1200)
+    const timer = window.setInterval(advanceSimulation, 1200)
     return () => window.clearInterval(timer)
   }, [running])
 
   const selectedMachine = FACTORY_MACHINES.find((machine) => machine.id === selectedId)
   const selectedRoom = FACTORY_ROOMS.find((room) => room.id === selectedMachine?.roomId)
-  const selectedMachineHealth = selectedMachine
-    ? recoveredIds.has(selectedMachine.id) ? 96 : selectedMachine.health
-    : 0
+  const selectedMachineHealth = selectedMachine ? selectedMachine.health : 0
   const selectedMachineOutput = selectedMachine
-    ? selectedMachine.output + (running && ['Operational', 'Warning'].includes(statusFor(selectedMachine, pausedIds, recoveredIds)) ? tick * 2 : 0)
+    ? selectedMachine.output + (running && ['Operational', 'Warning'].includes(machineStatus(selectedMachine, factoryState)) ? tick * 2 : 0)
     : 0
-  const selectedMachineStatus = selectedMachine ? statusFor(selectedMachine, pausedIds, recoveredIds) : null
+  const selectedMachineStatus = selectedMachine ? machineStatus(selectedMachine, factoryState) : null
+  const selectedTelemetry = selectedMachine ? factoryState.telemetry[selectedMachine.id] : undefined
+  const selectedIncident = selectedMachine
+    ? activeIncidents(factoryState).find((incident) => incident.machineId === selectedMachine.id)
+    : undefined
   const selectedMachineProducing = selectedMachine
     ? ['Operational', 'Warning'].includes(selectedMachineStatus ?? '') && !pausedIds.has(selectedMachine.id)
     : false
@@ -1130,16 +1141,19 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
       return `${18 + index * 22},${64 - utilization * 0.48}`
     }).join(' ')
     : ''
-  const runningCount = FACTORY_MACHINES.filter((machine) => ['Operational', 'Warning'].includes(statusFor(machine, pausedIds, recoveredIds))).length
-  const warningCount = FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds, recoveredIds) === 'Warning').length
-  const criticalCount = FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds, recoveredIds) === 'Critical').length
-  const openCount = warningCount + criticalCount + FACTORY_MACHINES.filter((machine) => statusFor(machine, pausedIds, recoveredIds) === 'Offline').length
-  const activeAlerts = FACTORY_MACHINES
-    .filter((machine) => ['Warning', 'Critical', 'Offline'].includes(statusFor(machine, pausedIds, recoveredIds)))
-    .sort((left, right) => {
-      const priority: Record<MachineStatus, number> = { Critical: 0, Offline: 1, Warning: 2, Operational: 3, Paused: 4 }
-      return priority[statusFor(left, pausedIds, recoveredIds)] - priority[statusFor(right, pausedIds, recoveredIds)]
-    })
+  const activeAlerts = activeIncidents(factoryState)
+  const runningCount = FACTORY_MACHINES.filter((machine) => ['Operational', 'Warning'].includes(machineStatus(machine, factoryState))).length
+  const warningCount = activeAlerts.filter((incident) => incident.severity !== 'Critical').length
+  const criticalCount = activeAlerts.filter((incident) => incident.severity === 'Critical').length
+  const openCount = activeAlerts.length
+  const incidentAwaitingAssignment = activeAlerts.find((incident) =>
+    incident.severity === 'Critical' &&
+    incident.status === 'Awaiting Human Verification' &&
+    !dismissedAssignments.includes(incident.id))
+  const assignmentIncident = forcedAssignmentId
+    ? factoryState.incidents.find((incident) =>
+        incident.id === forcedAssignmentId && incident.status === 'Awaiting Human Verification')
+    : incidentAwaitingAssignment
   const matchingMachines = useMemo(() => {
     const query = search.trim().toLowerCase()
     if (!query) return []
@@ -1156,29 +1170,25 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
   }
 
   const toggleMachine = (machine: FactoryMachine) => {
-    if (statusFor(machine, pausedIds, recoveredIds) !== 'Operational') return
-    setPausedIds((current) => {
-      const next = new Set(current)
-      if (next.has(machine.id)) next.delete(machine.id)
-      else next.add(machine.id)
-      return next
-    })
+    if (machineStatus(machine, factoryState) !== 'Operational' && !pausedIds.has(machine.id)) return
+    toggleMachinePause(machine.id)
   }
 
-  const recoverMachine = (machine: FactoryMachine) => {
-    setRecoveredIds((current) => new Set(current).add(machine.id))
-    setPausedIds((current) => {
-      const next = new Set(current)
-      next.delete(machine.id)
+  const resetFactory = resetSimulationClock
+  const dismissAssignment = (incidentId: string) => {
+    const next = [...new Set([...dismissedAssignments, incidentId])]
+    window.sessionStorage.setItem('gentwin.dismissed-assignments', JSON.stringify(next))
+    setDismissedAssignments(next)
+    setForcedAssignmentId(null)
+  }
+  const assignAndClose = (incidentId: string, technicianId: string) => {
+    assignTechnician(incidentId, technicianId)
+    setDismissedAssignments((current) => {
+      const next = current.filter((id) => id !== incidentId)
+      window.sessionStorage.setItem('gentwin.dismissed-assignments', JSON.stringify(next))
       return next
     })
-  }
-
-  const resetFactory = () => {
-    setTick(0)
-    setPausedIds(new Set())
-    setRecoveredIds(new Set())
-    setRunning(true)
+    setForcedAssignmentId(null)
   }
 
   return (
@@ -1204,19 +1214,21 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
                 <span>ACTIVE MACHINE ALERTS</span>
                 <a href="/app/incidents">View all</a>
               </div>
-              {activeAlerts.length ? activeAlerts.map((machine) => {
-                const status = statusFor(machine, pausedIds, recoveredIds)
+              {activeAlerts.length ? activeAlerts.map((incident) => {
+                const machine = FACTORY_MACHINES.find((item) => item.id === incident.machineId)
+                if (!machine) return null
+                const status = incident.severity
                 const room = FACTORY_ROOMS.find((item) => item.id === machine.roomId)
                 return (
                   <button
                     className="alert-popover-item"
-                    key={machine.id}
+                    key={incident.id}
                     onClick={() => { setAlertsOpen(false); openMachine(machine.id) }}
                     type="button"
                   >
                     <i className={`alert-status alert-status-${status.toLowerCase()}`} />
-                    <span><b>{machine.id} / {machine.name}</b><small>{room?.name} · {machine.line}</small></span>
-                    <em>{status}</em>
+                    <span><b>{machine.id} / {machine.name}</b><small>{room?.name} · {incident.component} · {incident.latency.toFixed(2)} ms</small></span>
+                    <em>{incident.severity}</em>
                   </button>
                 )
               }) : <p className="alert-popover-empty">No active machine conditions.</p>}
@@ -1291,7 +1303,7 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
             <p>Four independent production rooms, each with dedicated stations and clear safety spacing.</p>
           </div>
           <div className="simulation-controls">
-            <button className={`control-button ${running ? 'control-active' : ''}`} onClick={() => setRunning((value) => !value)}>
+            <button className={`control-button ${running ? 'control-active' : ''}`} onClick={() => setSimulationRunning(!running)}>
               <span className="control-icon">{running ? 'II' : '>'}</span>{running ? 'Pause simulation' : 'Resume simulation'}
             </button>
             <button className="icon-button" onClick={resetFactory} aria-label="Reset factory simulation">RESET</button>
@@ -1299,10 +1311,12 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
         </div>
 
         <section className="metrics" aria-label="Factory summary">
-          <div className="metric-card"><span>INSTALLED STATIONS</span><strong>12</strong><small>Across 4 separated rooms</small></div>
+          <div className="metric-card"><span>TOTAL MACHINES</span><strong>12</strong><small>Across 4 production lines</small></div>
           <div className="metric-card"><span>RUNNING</span><strong className="green-text">{runningCount}<i> / 12</i></strong><small>Active or operating with warning</small></div>
-          <div className="metric-card"><span>ACTIVE ALERTS</span><strong className={openCount ? 'amber-text' : ''}>{openCount}</strong><small>{warningCount} warnings · {criticalCount} critical · {openCount - warningCount - criticalCount} offline</small></div>
-          <div className="metric-card"><span>SIMULATION TICK</span><strong>{String(tick).padStart(4, '0')}</strong><small>{running ? 'Sensor stream advancing' : 'Simulation paused'}</small></div>
+          <div className="metric-card"><span>WARNINGS</span><strong className={warningCount ? 'amber-text' : ''}>{warningCount}</strong><small>Latency ≥ 0.50 ms</small></div>
+          <div className="metric-card"><span>CRITICAL</span><strong className={criticalCount ? 'critical-text' : ''}>{criticalCount}</strong><small>Latency &gt; 1.00 ms</small></div>
+          <div className="metric-card"><span>OPEN INCIDENTS</span><strong>{openCount}</strong><small>Including auto recovery tasks</small></div>
+          <div className="metric-card"><span>FACTORY HEALTH</span><strong>{Math.round(FACTORY_MACHINES.reduce((sum, machine) => sum + machine.health, 0) / FACTORY_MACHINES.length)}<i>%</i></strong><small>{running ? 'Live simulation' : 'Simulation paused'}</small></div>
         </section>
 
         <section className={`alert-strip ${openCount ? 'alert-strip-open' : 'alert-strip-clear'}`} aria-label="Current machine alerts">
@@ -1314,16 +1328,17 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
           </div>
           {openCount > 0 && (
             <div className="alert-strip-items">
-              {activeAlerts.map((machine) => {
-                const status = statusFor(machine, pausedIds, recoveredIds)
+              {activeAlerts.map((incident) => {
+                const machine = FACTORY_MACHINES.find((item) => item.id === incident.machineId)
+                if (!machine) return null
                 return (
                   <button
-                    className={`alert-strip-item alert-strip-${status.toLowerCase()}`}
-                    key={machine.id}
+                    className={`alert-strip-item alert-strip-${incident.severity.toLowerCase()}`}
+                    key={incident.id}
                     onClick={() => openMachine(machine.id)}
                     type="button"
                   >
-                    <i /> <b>{machine.id}</b> {machine.name} <span>{status}</span>
+                    <i /> <b>{machine.id}</b> {machine.name} · {incident.component} <span>{incident.severity} {incident.latency.toFixed(2)} ms</span>
                   </button>
                 )
               })}
@@ -1346,7 +1361,7 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
               </div>
             )}
             <div className="canvas-wrap">
-              <FactoryScene selectedId={selectedId} pausedIds={pausedIds} recoveredIds={recoveredIds} simulationRunning={running} darkTheme={theme === 'dark'} onSelect={setSelectedId} />
+              <FactoryScene selectedId={selectedId} factoryState={factoryState} simulationRunning={running} darkTheme={theme === 'dark'} onSelect={setSelectedId} />
               <div className="scene-note"><span className="door-marker" /> CLEAR CENTRAL AISLE <span>·</span> OPERATORS + BELT FLOW SIMULATED</div>
             </div>
             <div className="room-legend">
@@ -1375,9 +1390,10 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
                   ROOM {selectedRoom.number} <span>{selectedRoom.name}</span>
                 </div>
                 <div className="sensor-grid">
-                  <Sensor name="Temperature" value={sensorValue(selectedMachine.temperature, tick, 1, 1.8)} unit="°C" />
-                  <Sensor name="Vibration" value={sensorValue(selectedMachine.vibration, tick, 3, 0.12, 2)} unit="mm/s" />
-                  <Sensor name="Pressure" value={sensorValue(selectedMachine.pressure, tick, 5, 0.18, 1)} unit="bar" />
+                  <Sensor name="Latency" value={(selectedIncident?.latency ?? selectedTelemetry?.latency ?? 0).toFixed(2)} unit={`ms / ${selectedTelemetry?.threshold.toFixed(2) ?? '1.00'} limit`} />
+                  <Sensor name="Temperature" value={(selectedTelemetry?.temperature ?? 0).toFixed(1)} unit="°C" />
+                  <Sensor name="Vibration" value={(selectedTelemetry?.vibration ?? 0).toFixed(2)} unit="mm/s" />
+                  <Sensor name="Pressure" value={(selectedTelemetry?.pressure ?? 0).toFixed(1)} unit="bar" />
                   <Sensor name="Operating speed" value={selectedMachine.speed.toLocaleString()} unit="RPM" />
                   <Sensor name="Production count" value={selectedMachineOutput.toLocaleString()} unit="units" />
                   <Sensor name="Utilization" value={String(selectedMachineUtilization)} unit="%" />
@@ -1398,13 +1414,15 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
                   </svg>
                   <div className="performance-axis"><span>12 ticks ago</span><span>Now</span></div>
                 </section>
-                {selectedMachine.failurePart && ['Warning', 'Critical', 'Offline'].includes(selectedMachineStatus ?? '') ? (
-                  <>
-                    <p className="failed-part-note">Failed part: <strong>{selectedMachine.failurePart}</strong></p>
-                    <button className="station-control station-recovery" onClick={() => recoverMachine(selectedMachine)}>
-                      Simulate recovery
-                    </button>
-                  </>
+                {selectedIncident ? (
+                  <div className={`machine-incident-summary incident-${selectedIncident.severity.toLowerCase()}`}>
+                    <b>{selectedIncident.severity} · {selectedIncident.status}</b>
+                    <span>{selectedIncident.component} · {selectedIncident.latency.toFixed(2)} ms / {selectedIncident.threshold.toFixed(2)} ms threshold</span>
+                    {selectedIncident.status === 'Automatic Recovery in Progress' && (
+                      <span className="recovery-progress"><i style={{ width: `${selectedIncident.recoveryProgress}%` }} /></span>
+                    )}
+                    <a href="/app/incidents">Open incident workflow →</a>
+                  </div>
                 ) : (
                   <>
                     <button
@@ -1427,7 +1445,7 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
               <div className="panel-heading"><div><span className="panel-kicker">PRODUCTION AREAS</span><h3>Room directory</h3></div><b>04</b></div>
               {FACTORY_ROOMS.map((room) => {
                 const roomMachines = FACTORY_MACHINES.filter((machine) => machine.roomId === room.id)
-                const roomAlerts = roomMachines.filter((machine) => ['Warning', 'Critical', 'Offline'].includes(statusFor(machine, pausedIds, recoveredIds))).length
+                const roomAlerts = roomMachines.filter((machine) => ['Warning', 'Critical'].includes(machineStatus(machine, factoryState))).length
                 return (
                   <button className={`room-row ${selectedRoom?.id === room.id ? 'room-row-active' : ''}`} key={room.id} onClick={() => setSelectedId(roomMachines[0].id)}>
                     <i style={{ backgroundColor: room.accent }} />
@@ -1447,10 +1465,24 @@ export function FactoryApp({ onLogout }: { onLogout?: () => void } = {}) {
         </footer>
           </>
         ) : (
-          <LocalModulePage path={activePath} search={search} tick={tick} />
+          <LocalModulePage
+            path={activePath}
+            search={search}
+            tick={tick}
+            factoryState={factoryState}
+            onOpenAssignment={setForcedAssignmentId}
+          />
         )}
         </main>
       </div>
+      {assignmentIncident && (
+        <AssignTechnicianModal
+          key={assignmentIncident.id}
+          incident={assignmentIncident}
+          onAssign={assignAndClose}
+          onClose={() => dismissAssignment(assignmentIncident.id)}
+        />
+      )}
     </div>
   )
 }
@@ -1460,6 +1492,98 @@ function Sensor({ name, value, unit }: { name: string; value: string; unit: stri
     <div className="sensor-card">
       <span>{name}</span>
       <strong>{value}<small> {unit}</small></strong>
+    </div>
+  )
+}
+
+function AssignTechnicianModal({
+  incident,
+  onAssign,
+  onClose,
+}: {
+  incident: FactoryIncident
+  onAssign: (incidentId: string, technicianId: string) => void
+  onClose: () => void
+}) {
+  const machine = FACTORY_MACHINES.find((item) => item.id === incident.machineId)
+  const room = roomFor(incident.machineId)
+  const technicians = techniciansFor()
+  const availableTechnicians = technicians.filter((technician) => technician.available)
+  const [technicianId, setTechnicianId] = useState(availableTechnicians[0]?.id ?? '')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (technicianId && availableTechnicians.some((technician) => technician.id === technicianId)) return
+    setTechnicianId(availableTechnicians[0]?.id ?? '')
+  }, [incident.id, technicianId, availableTechnicians.map((technician) => technician.id).join(',')])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [incident.id, onClose])
+
+  if (!machine || !room) return null
+
+  const submitAssignment = () => {
+    const currentTechnician = techniciansFor().find((technician) => technician.id === technicianId)
+    if (!currentTechnician?.available) {
+      const nextAvailable = techniciansFor().find((technician) => technician.available)
+      setTechnicianId(nextAvailable?.id ?? '')
+      setError(nextAvailable
+        ? 'That technician was just assigned elsewhere. A currently available technician has been selected.'
+        : 'No technicians are currently available.')
+      return
+    }
+    try {
+      onAssign(incident.id, technicianId)
+      setError('')
+    } catch (assignmentError) {
+      setError(assignmentError instanceof Error ? assignmentError.message : 'Technician assignment failed.')
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" role="presentation" onClick={(event) => {
+      if (event.target === event.currentTarget) onClose()
+    }}>
+      <section className="assignment-modal" role="dialog" aria-modal="true" aria-labelledby="assignment-title" onClick={(event) => event.stopPropagation()}>
+        <button className="assignment-close" type="button" onClick={onClose} aria-label="Close technician assignment">×</button>
+        <div className="modal-critical-mark">!</div>
+        <div className="panel-kicker">CRITICAL LATENCY FAULT · {incident.id}</div>
+        <h2 id="assignment-title">Assign a technician</h2>
+        <p className="assignment-intro">Human verification is required. This simulated machine will remain in a critical state until the technician completes the repair and an operator verifies recovery.</p>
+        <div className="assignment-details">
+          <div><span>MACHINE</span><strong>{machine.id} · {machine.name}</strong></div>
+          <div><span>ROOM / LINE</span><strong>{room.number} · {room.name} / {machine.line}</strong></div>
+          <div><span>DETECTED LATENCY / LIMIT</span><strong>{incident.latency.toFixed(2)} ms / {incident.threshold.toFixed(2)} ms</strong></div>
+          <div><span>AFFECTED COMPONENT</span><strong>{incident.component}</strong></div>
+          <div><span>ERROR DESCRIPTION</span><strong>{incident.description}</strong></div>
+          <div><span>PROBABLE CAUSE</span><strong>{incident.probableCause}</strong></div>
+          <div><span>SUGGESTED CORRECTIVE ACTION</span><strong>{incident.correctiveAction}</strong></div>
+        </div>
+        <label className="assignment-select-label" htmlFor="technician-select">Available technician</label>
+        <select
+          id="technician-select"
+          value={technicianId}
+          onChange={(event) => setTechnicianId(event.target.value)}
+          disabled={!availableTechnicians.length}
+        >
+          {availableTechnicians.map((technician) => (
+            <option key={technician.id} value={technician.id}>
+              {technician.name} · {technician.specialty}
+            </option>
+          ))}
+          {!availableTechnicians.length && <option value="">No technicians are currently available</option>}
+        </select>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button className="assignment-submit" type="button" disabled={!technicianId || !availableTechnicians.length} onClick={submitAssignment}>
+          Assign technician and create task
+        </button>
+        <small className="assignment-simulation-note">SIMULATED WORKFLOW ONLY · NO PHYSICAL EQUIPMENT IS CONNECTED</small>
+      </section>
     </div>
   )
 }
